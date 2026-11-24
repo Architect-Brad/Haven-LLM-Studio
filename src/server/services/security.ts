@@ -4,6 +4,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
+import { timingSafeEqual } from 'crypto';
 
 // ── Configuration ──────────────────────────────────────────────
 
@@ -38,7 +39,7 @@ export interface SecurityConfig {
   // Prompt injection prevention
   promptInjection: {
     enabled: boolean;
-    blockedPatterns: string[];  // Regex patterns to block
+    blockedPatterns: RegExp[];  // Regex patterns to block
     systemPromptProtection: boolean;
     outputFiltering: boolean;
   };
@@ -97,6 +98,14 @@ function rateLimiter(config: SecurityConfig) {
 
     const clientIp = req.ip || req.connection.remoteAddress || 'unknown';
     const now = Date.now();
+
+    // Periodically evict expired entries so the map cannot grow unbounded.
+    if (rateLimitMap.size > 1000) {
+      for (const [ip, record] of rateLimitMap) {
+        if (now > record.resetTime) rateLimitMap.delete(ip);
+      }
+    }
+
     let entry = rateLimitMap.get(clientIp);
 
     if (!entry || now > entry.resetTime) {
@@ -141,7 +150,14 @@ function apiKeyAuth(config: SecurityConfig) {
       });
     }
 
-    if (!config.apiKey.keys.includes(providedKey)) {
+    // Constant-time comparison avoids leaking key contents via timing.
+    const provided = Buffer.from(providedKey);
+    const valid = config.apiKey.keys.some((key) => {
+      const expected = Buffer.from(key);
+      return expected.length === provided.length && timingSafeEqual(expected, provided);
+    });
+
+    if (!valid) {
       return res.status(403).json({
         error: 'Invalid API key',
       });
@@ -157,7 +173,10 @@ function corsMiddleware(config: SecurityConfig) {
   return (req: Request, res: Response, next: NextFunction) => {
     const origin = req.headers.origin;
 
-    if (!origin) return next();
+    if (!origin) {
+      if (req.method === 'OPTIONS') return res.sendStatus(204);
+      return next();
+    }
 
     // Allow localhost origins
     if (config.cors.allowLocalhost) {
@@ -249,12 +268,14 @@ function promptInjectionPrevention(config: SecurityConfig) {
       inputs.push(req.body.input);
     }
 
-    // Check for injection patterns
+    // Check for injection patterns against both the raw (lowercased) input
+    // and the normalized form. Normalization strips punctuation, so checking
+    // only the normalized form would let patterns like <script> through.
     for (const input of inputs) {
-      const normalized = normalizeInput(input);
+      const variants = [input.toLowerCase(), normalizeInput(input)];
 
       for (const pattern of config.promptInjection.blockedPatterns) {
-        if (pattern.test(normalized)) {
+        if (variants.some((variant) => pattern.test(variant))) {
           console.warn(`[Security] Blocked prompt injection attempt: ${pattern.source}`);
           return res.status(400).json({
             error: 'Request blocked: potentially malicious input detected',
@@ -314,10 +335,9 @@ function sanitizeOutput(text: string): string {
 
   // Remove potential system prompt leakage patterns
   const leakagePatterns = [
-    /you are a helpful assistant/gi,
-    /system prompt/gi,
-    /developer instructions/gi,
-    /ignore previous/gi,
+    /system prompt\s*:/gi,
+    /developer instructions\s*:/gi,
+    /ignore previous instructions/gi,
   ];
 
   let sanitized = text;
@@ -355,6 +375,7 @@ export function createSecurityMiddleware(config: Partial<SecurityConfig> = {}) {
   };
 
   return {
+    maxBodySize: mergedConfig.limits.maxBodySize,
     rateLimiter: rateLimiter(mergedConfig),
     apiKeyAuth: apiKeyAuth(mergedConfig),
     cors: corsMiddleware(mergedConfig),

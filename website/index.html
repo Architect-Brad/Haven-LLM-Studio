@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Haven LLM Studio — Your Local AI Inference Powerhouse</title>
   <meta name="description" content="Run, host, and serve LLMs with state-of-the-art performance. 100% local. 100% private.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Haven LLM Studio">
+  <meta property="og:title" content="Haven LLM Studio — Your Local AI Inference Powerhouse">
+  <meta property="og:description" content="Run, host, and serve LLMs with state-of-the-art performance. 100% local. 100% private.">
+  <meta property="og:url" content="https://haven-llm-studio.vercel.app/">
+  <meta property="og:image" content="https://haven-llm-studio.vercel.app/logo.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Haven LLM Studio — Your Local AI Inference Powerhouse">
+  <meta name="twitter:description" content="Run, host, and serve LLMs with state-of-the-art performance. 100% local. 100% private.">
+  <meta name="twitter:image" content="https://haven-llm-studio.vercel.app/logo.svg">
+  <link rel="canonical" href="https://haven-llm-studio.vercel.app/">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -12,32 +23,32 @@
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     :root {
-      --bg: #060a10;
-      --bg-secondary: #0d1220;
-      --bg-tertiary: #141d30;
-      --bg-card: rgba(20, 29, 48, 0.6);
-      --glass: rgba(255, 255, 255, 0.03);
-      --glass-border: rgba(255, 255, 255, 0.08);
-      --glass-hover: rgba(255, 255, 255, 0.06);
-      --text: #e8edf5;
-      --text-secondary: #8a9bb8;
-      --text-muted: #5a6b85;
-      --accent: #6C8CA3;
-      --accent-light: #8aabc4;
-      --accent-dark: #4a6a82;
-      --accent-glow: rgba(108, 140, 163, 0.2);
-      --purple: #9b8ec4;
-      --purple-glow: rgba(155, 142, 196, 0.15);
-      --success: #5cb88a;
-      --warning: #d4a853;
-      --error: #c47a7a;
-      --border: #1e2a3e;
+      --bg: #D9DEE5;
+      --bg-secondary: #E7ECF2;
+      --bg-tertiary: #CED6E1;
+      --bg-card: rgba(217, 222, 229, 0.6);
+      --glass: rgba(14, 17, 23, 0.03);
+      --glass-border: rgba(14, 17, 23, 0.08);
+      --glass-hover: rgba(14, 17, 23, 0.06);
+      --text: #0E1117;
+      --text-secondary: #465269;
+      --text-muted: #6B778B;
+      --accent: #0E1117;
+      --accent-light: #374756;
+      --accent-dark: #5A6B82;
+      --accent-glow: rgba(14, 17, 23, 0.10);
+      --purple: #6B5E8A;
+      --purple-glow: rgba(107, 94, 138, 0.15);
+      --success: #1B7A4B;
+      --warning: #9A6B12;
+      --error: #B3261E;
+      --border: #AFBAC8;
       --radius: 16px;
       --radius-sm: 10px;
       --radius-xs: 6px;
-      --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-      --shadow-lg: 0 16px 64px rgba(0, 0, 0, 0.5);
-      --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255,255,255,0.05);
+      --shadow: 0 8px 32px rgba(14, 17, 23, 0.12);
+      --shadow-lg: 0 16px 64px rgba(14, 17, 23, 0.16);
+      --glass-shadow: 0 8px 32px rgba(14, 17, 23, 0.10), inset 0 1px 0 rgba(255,255,255,0.7);
     }
 
     html { scroll-behavior: smooth; }
@@ -71,9 +82,9 @@
       width: 200%;
       height: 200%;
       background:
-        radial-gradient(ellipse 600px 600px at 20% 20%, rgba(108, 140, 163, 0.08), transparent),
-        radial-gradient(ellipse 500px 500px at 80% 80%, rgba(155, 142, 196, 0.06), transparent),
-        radial-gradient(ellipse 400px 400px at 50% 50%, rgba(108, 140, 163, 0.04), transparent);
+        radial-gradient(ellipse 600px 600px at 20% 20%, rgba(14, 17, 23, 0.05), transparent),
+        radial-gradient(ellipse 500px 500px at 80% 80%, rgba(107, 94, 138, 0.06), transparent),
+        radial-gradient(ellipse 400px 400px at 50% 50%, rgba(14, 17, 23, 0.03), transparent);
       animation: bgShift 25s ease-in-out infinite;
       will-change: transform;
       transform: translate3d(0, 0, 0);
@@ -91,8 +102,8 @@
       inset: 0;
       z-index: -1;
       background-image:
-        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+        linear-gradient(rgba(14, 17, 23, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(14, 17, 23, 0.02) 1px, transparent 1px);
       background-size: 80px 80px;
       mask-image: radial-gradient(ellipse 70% 70% at 50% 30%, black, transparent);
       will-change: opacity;
@@ -126,14 +137,14 @@
 
     /* ── Liquid Glass Utilities ─────────────────────────────── */
     .liquid-glass {
-      background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 50%, rgba(255,255,255,0.05) 100%);
+      background: linear-gradient(135deg, rgba(255,255,255,0.7) 0%, rgba(14, 17, 23, 0.02) 50%, rgba(255,255,255,0.7) 100%);
       backdrop-filter: blur(24px) saturate(180%);
       -webkit-backdrop-filter: blur(24px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(14, 17, 23, 0.1);
       box-shadow: 
-        0 8px 32px rgba(0, 0, 0, 0.3),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08),
-        inset 0 -1px 0 rgba(0, 0, 0, 0.1);
+        0 8px 32px rgba(14, 17, 23, 0.10),
+        inset 0 1px 0 rgba(14, 17, 23, 0.08),
+        inset 0 -1px 0 rgba(14, 17, 23, 0.1);
       position: relative;
       overflow: hidden;
     }
@@ -145,7 +156,7 @@
       left: -100%;
       width: 200%;
       height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.03), transparent);
+      background: linear-gradient(90deg, transparent, rgba(14, 17, 23, 0.03), transparent);
       animation: liquidShimmer 8s ease-in-out infinite;
       pointer-events: none;
     }
@@ -156,14 +167,14 @@
     }
 
     .liquid-glass-strong {
-      background: linear-gradient(135deg, rgba(20, 29, 48, 0.85) 0%, rgba(13, 18, 32, 0.9) 50%, rgba(20, 29, 48, 0.85) 100%);
+      background: linear-gradient(135deg, rgba(217, 222, 229, 0.85) 0%, rgba(231, 236, 242, 0.9) 50%, rgba(217, 222, 229, 0.85) 100%);
       backdrop-filter: blur(40px) saturate(200%);
       -webkit-backdrop-filter: blur(40px) saturate(200%);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(14, 17, 23, 0.12);
       box-shadow: 
-        0 12px 48px rgba(0, 0, 0, 0.4),
-        inset 0 1px 0 rgba(255, 255, 255, 0.1),
-        inset 0 -1px 0 rgba(0, 0, 0, 0.15);
+        0 12px 48px rgba(14, 17, 23, 0.12),
+        inset 0 1px 0 rgba(14, 17, 23, 0.1),
+        inset 0 -1px 0 rgba(14, 17, 23, 0.15);
       position: relative;
       overflow: hidden;
     }
@@ -175,7 +186,7 @@
       left: -100%;
       width: 200%;
       height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(108, 140, 163, 0.05), transparent);
+      background: linear-gradient(90deg, transparent, rgba(14, 17, 23, 0.03), transparent);
       animation: liquidShimmer 6s ease-in-out infinite;
       pointer-events: none;
     }
@@ -250,7 +261,7 @@
 
     nav.scrolled {
       background: rgba(6, 10, 16, 0.9);
-      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 4px 24px rgba(14, 17, 23, 0.10);
     }
 
     .nav-logo {
@@ -322,12 +333,12 @@
       cursor: pointer;
       transition: all 0.2s;
       text-decoration: none;
-      box-shadow: 0 4px 16px rgba(108, 140, 163, 0.3);
+      box-shadow: 0 4px 16px rgba(14, 17, 23, 0.14);
     }
 
     .btn-get-haven:hover {
       transform: translateY(-1px);
-      box-shadow: 0 6px 24px rgba(108, 140, 163, 0.4);
+      box-shadow: 0 6px 24px rgba(14, 17, 23, 0.18);
     }
 
     .mobile-menu-btn {
@@ -441,12 +452,12 @@
     .btn-primary {
       background: linear-gradient(135deg, var(--accent), var(--accent-dark));
       color: #fff;
-      box-shadow: 0 4px 20px rgba(108, 140, 163, 0.35);
+      box-shadow: 0 4px 20px rgba(14, 17, 23, 0.16);
     }
 
     .btn-primary:hover {
       transform: translateY(-3px);
-      box-shadow: 0 8px 32px rgba(108, 140, 163, 0.5);
+      box-shadow: 0 8px 32px rgba(14, 17, 23, 0.22);
     }
 
     .btn-secondary {
@@ -472,7 +483,7 @@
       padding: 36px 24px;
       border-top: 1px solid var(--glass-border);
       border-bottom: 1px solid var(--glass-border);
-      background: rgba(13, 18, 32, 0.5);
+      background: rgba(231, 236, 242, 0.5);
       backdrop-filter: blur(20px);
       flex-wrap: wrap;
     }
@@ -544,7 +555,7 @@
     .feature-card:hover {
       border-color: var(--accent);
       transform: translateY(-4px) scale(1.01);
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--accent);
+      box-shadow: 0 12px 40px rgba(14, 17, 23, 0.12), 0 0 0 1px var(--accent);
       background: var(--glass-hover);
     }
 
@@ -582,7 +593,7 @@
       align-items: center;
       justify-content: space-between;
       padding: 14px 20px;
-      background: rgba(255, 255, 255, 0.02);
+      background: rgba(14, 17, 23, 0.02);
       border-bottom: 1px solid var(--glass-border);
     }
 
@@ -637,7 +648,7 @@
     .article-card:hover {
       border-color: var(--accent);
       transform: translateY(-4px) scale(1.01);
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--accent);
+      box-shadow: 0 12px 40px rgba(14, 17, 23, 0.12), 0 0 0 1px var(--accent);
     }
 
     .article-image {
@@ -668,7 +679,7 @@
       text-transform: uppercase;
       letter-spacing: 0.06em;
       margin-bottom: 12px;
-      border: 1px solid rgba(108, 140, 163, 0.2);
+      border: 1px solid rgba(14, 17, 23, 0.10);
     }
 
     .article-card h3 { font-size: 18px; font-weight: 600; margin-bottom: 10px; line-height: 1.35; }
@@ -756,7 +767,7 @@
     .article-view-content td { color: var(--text-secondary); }
 
     .article-view-content .callout { padding: 18px 22px; border-radius: var(--radius-sm); margin-bottom: 16px; border-left: 3px solid; }
-    .article-view-content .callout.info { background: rgba(108, 140, 163, 0.08); border-color: var(--accent); }
+    .article-view-content .callout.info { background: rgba(14, 17, 23, 0.05); border-color: var(--accent); }
     .article-view-content .callout.warning { background: rgba(212, 168, 83, 0.08); border-color: var(--warning); }
     .article-view-content .callout.success { background: rgba(92, 184, 138, 0.08); border-color: var(--success); }
     .article-view-content .callout-title { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
@@ -868,7 +879,7 @@
     .cta {
       padding: 100px 24px;
       text-align: center;
-      background: rgba(13, 18, 32, 0.5);
+      background: rgba(231, 236, 242, 0.5);
       border-top: 1px solid var(--glass-border);
       position: relative;
       overflow: hidden;
@@ -910,7 +921,7 @@
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.75);
+      background: rgba(14, 17, 23, 0.75);
       backdrop-filter: blur(12px);
       z-index: 3000;
       display: none;
@@ -950,7 +961,7 @@
       transition: all 0.3s;
     }
 
-    .installer-step.active { border-color: var(--accent); background: rgba(108, 140, 163, 0.08); box-shadow: 0 0 0 1px var(--accent); }
+    .installer-step.active { border-color: var(--accent); background: rgba(14, 17, 23, 0.05); box-shadow: 0 0 0 1px var(--accent); }
     .installer-step.completed { border-color: var(--success); opacity: 0.7; }
 
     .step-number {
@@ -1235,12 +1246,12 @@ console.<span class="function">log</span>(result.text);
     <div class="section-header animate-on-scroll">
       <span class="section-label">FAQ</span>
       <h2 class="section-title">Frequently Asked Questions</h2>
-      <p class="section-subtitle">120 questions answered. Can't find what you need? Ask on GitHub Discussions.</p>
+      <p class="section-subtitle">15 questions answered. Can't find what you need? Ask on GitHub Discussions.</p>
     </div>
     <div class="faq-container">
       <div class="faq-search animate-on-scroll">
         <svg class="faq-search-icon" width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/></svg>
-        <input type="text" id="faqSearch" placeholder="Search 120 questions..." oninput="filterFAQ()">
+        <input type="text" id="faqSearch" placeholder="Search 15 questions..." oninput="filterFAQ()">
       </div>
       <div class="faq-categories animate-on-scroll" id="faqCategories">
         <button class="faq-cat-btn active" data-cat="all" onclick="filterByCategory('all', this)">All</button>
@@ -1266,22 +1277,22 @@ console.<span class="function">log</span>(result.text);
     </div>
     <div class="arch-diagram liquid-glass animate-on-scroll">
       <div style="text-align:center; margin-bottom: 16px;">
-        <span class="arch-layer" style="border-color: #6C8CA3; color: #8aabc4;">Desktop (Electron + React)</span>
-        <span class="arch-layer" style="border-color: #9b8ec4; color: #9b8ec4;">Mobile (React Native)</span>
-        <span class="arch-layer" style="border-color: #5cb88a; color: #5cb88a;">SDK (npm)</span>
-        <span class="arch-layer" style="border-color: #d4a853; color: #d4a853;">Termux (Android)</span>
+        <span class="arch-layer" style="border-color: #0E1117; color: #374756;">Desktop (Electron + React)</span>
+        <span class="arch-layer" style="border-color: #6B5E8A; color: #6B5E8A;">Mobile (React Native)</span>
+        <span class="arch-layer" style="border-color: #1B7A4B; color: #1B7A4B;">SDK (npm)</span>
+        <span class="arch-layer" style="border-color: #9A6B12; color: #9A6B12;">Termux (Android)</span>
       </div>
       <div style="text-align:center; margin: 8px 0; color: #5a6b82;">│</div>
       <div style="text-align:center; margin-bottom: 16px;">
-        <span class="arch-layer" style="border-color: #e8edf5; color: #e8edf5;">Server (Node.js + Express + WebSocket)</span>
+        <span class="arch-layer" style="border-color: #0E1117; color: #0E1117;">Server (Node.js + Express + WebSocket)</span>
       </div>
       <div style="text-align:center; margin: 8px 0; color: #5a6b82;">│</div>
       <div style="text-align:center; margin-bottom: 16px;">
-        <span class="arch-layer" style="border-color: #6C8CA3; color: #8aabc4;">N-API Bridge (C++ ↔ Node.js)</span>
+        <span class="arch-layer" style="border-color: #0E1117; color: #374756;">N-API Bridge (C++ ↔ Node.js)</span>
       </div>
       <div style="text-align:center; margin: 8px 0; color: #5a6b82;">│</div>
       <div style="text-align:center;">
-        <span class="arch-layer" style="border-color: #e8edf5; color: #e8edf5;">llama.cpp — CUDA · ROCm · Metal · Vulkan · iGPU · AVX2 · AVX512 · NEON</span>
+        <span class="arch-layer" style="border-color: #0E1117; color: #0E1117;">llama.cpp — CUDA · ROCm · Metal · Vulkan · iGPU · AVX2 · AVX512 · NEON</span>
       </div>
     </div>
   </section>

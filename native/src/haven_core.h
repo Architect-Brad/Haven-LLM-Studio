@@ -20,10 +20,11 @@ struct InferenceConfig {
     float top_p = 0.9f;
     float repeat_penalty = 1.1f;
     int32_t max_tokens = 256;
+    int32_t seed = 42;                  // RNG seed for sampling
 
     // Multi-GPU
     bool multi_gpu = false;
-    std::vector<int32_t> tensor_split;  // VRAM split ratios per GPU
+    std::vector<float> tensor_split;    // VRAM split ratios per GPU (0-1)
     int32_t main_gpu = 0;
 };
 

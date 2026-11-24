@@ -43,7 +43,8 @@ async function downloadFileFromUrl(
     const parsedUrl = new URL(url);
     const client = parsedUrl.protocol === 'https:' ? https : http;
 
-    const request = client.get(url, { maxRedirects: 5 }, (res) => {
+    // Redirects are handled manually below (including relative locations).
+    const request = client.get(url, (res) => {
       // Handle redirects
       if (res.statusCode === 302 || res.statusCode === 301) {
         const location = res.headers.location;

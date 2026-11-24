@@ -28,7 +28,7 @@ convert -background none -resize 180x180 "$SVG" "$SCRIPT_DIR/apple-touch-icon.pn
 echo "  ✓ apple-touch-icon.png"
 
 # Open Graph (1200x630)
-convert -background "#0d1117" -resize 400x400 "$SVG" "$SCRIPT_DIR/og-image.png"
+convert -background "#D9DEE5" -resize 400x400 "$SVG" "$SCRIPT_DIR/og-image.png"
 echo "  ✓ og-image.png"
 
 echo ""

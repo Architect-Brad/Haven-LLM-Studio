@@ -10,10 +10,4 @@ add_executable(haven-tests
 
 target_link_libraries(haven-tests PRIVATE haven_core)
 
-target_include_directories(haven-tests PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/..
-    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/llama.cpp/ggml/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/llama.cpp/src
-)
-
 add_test(NAME haven-tests COMMAND haven-tests)

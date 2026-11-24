@@ -235,7 +235,10 @@ export class PipelineCoordinator extends EventEmitter {
     }
 
     this.isProcessing = true;
-    this.activeRequests.set(request.id, request);
+    // Preserve the resolve/reject callbacks stored by runInference().
+    if (!this.activeRequests.has(request.id)) {
+      this.activeRequests.set(request.id, request);
+    }
 
     try {
       // Send to first node
@@ -410,8 +413,9 @@ export class PipelineNodeServer extends EventEmitter {
 
   private handleConnection(ws: WebSocket): void {
     ws.on('message', async (data) => {
+      let message: any;
       try {
-        const message = JSON.parse(data.toString());
+        message = JSON.parse(data.toString());
 
         switch (message.type) {
           case 'process_layers':

@@ -11,6 +11,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useAppStore } from '../store/app-store';
 
 type RootStackParamList = {
   Home: undefined;
@@ -46,7 +47,6 @@ export default function ModelBrowserScreen({ navigation }: ModelBrowserScreenPro
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
-  const [downloadProgress, setDownloadProgress] = useState(0);
 
   useEffect(() => {
     searchModels('llama');
@@ -87,34 +87,27 @@ export default function ModelBrowserScreen({ navigation }: ModelBrowserScreenPro
   }
 
   async function handleDownloadFile(repoId: string, filename: string) {
-    setDownloading(filename);
-    setDownloadProgress(0);
+    const key = `${repoId}/${filename}`;
+    setDownloading(key);
 
     try {
-      // TODO: Connect to Haven server download endpoint
-      // const response = await fetch(`${serverUrl}/api/models/download`, {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify({ repo_id: repoId, filename }),
-      // });
+      const client = useAppStore.getState().client;
+      if (!client) {
+        Alert.alert(
+          'No Server Connected',
+          'Connect to a Haven server in Settings before downloading a model.',
+        );
+        return;
+      }
 
-      // Simulate download for demo
-      await simulateDownload();
-
-      Alert.alert('Download Complete', `${filename} has been downloaded`);
+      const result = await client.downloadModel(repoId, filename);
+      const savedTo = result.path ? `\nSaved to ${result.path}` : '';
+      Alert.alert('Download Complete', `${filename} was downloaded${savedTo}`);
+      await useAppStore.getState().refreshModels();
     } catch (error: any) {
-      Alert.alert('Download Failed', error.message);
+      Alert.alert('Download Failed', describeDownloadError(error));
     } finally {
       setDownloading(null);
-      setDownloadProgress(0);
-    }
-  }
-
-  async function simulateDownload() {
-    // Simulate progress for demo
-    for (let i = 0; i <= 100; i += 10) {
-      setDownloadProgress(i);
-      await new Promise(resolve => setTimeout(resolve, 200));
     }
   }
 
@@ -199,17 +192,10 @@ export default function ModelBrowserScreen({ navigation }: ModelBrowserScreenPro
               )}
             </View>
 
-            {downloading === file.filename ? (
+            {downloading === `${selectedModel.modelId}/${file.filename}` ? (
               <View style={styles.downloadProgress}>
-                <Text style={styles.progressText}>{downloadProgress}%</Text>
-                <View style={styles.progressBar}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      { width: `${downloadProgress}%` },
-                    ]}
-                  />
-                </View>
+                <ActivityIndicator size="small" color="#0E1117" />
+                <Text style={styles.progressText}>Downloading…</Text>
               </View>
             ) : (
               <TouchableOpacity
@@ -234,7 +220,7 @@ export default function ModelBrowserScreen({ navigation }: ModelBrowserScreenPro
           value={searchQuery}
           onChangeText={setSearchQuery}
           placeholder="Search models..."
-          placeholderTextColor="#484f58"
+          placeholderTextColor="#6B778B"
           onSubmitEditing={() => searchModels(searchQuery)}
           returnKeyType="search"
         />
@@ -243,7 +229,7 @@ export default function ModelBrowserScreen({ navigation }: ModelBrowserScreenPro
           onPress={() => searchModels(searchQuery)}
         >
           {loading ? (
-            <ActivityIndicator size="small" color="#58a6ff" />
+            <ActivityIndicator size="small" color="#0E1117" />
           ) : (
             <Text style={styles.searchButtonText}>Search</Text>
           )}
@@ -263,7 +249,7 @@ export default function ModelBrowserScreen({ navigation }: ModelBrowserScreenPro
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor="#58a6ff"
+            tintColor="#0E1117"
           />
         }
         ListEmptyComponent={
@@ -279,6 +265,22 @@ export default function ModelBrowserScreen({ navigation }: ModelBrowserScreenPro
   );
 }
 
+function describeDownloadError(error: any): string {
+  if (!error) return 'Unknown error';
+
+  if (!error.response) {
+    if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+      return 'The server took too long to download the file. Check the server logs and try again.';
+    }
+    return 'Could not reach the Haven server. Check your network connection and the server URL in Settings.';
+  }
+
+  const data = error.response.data;
+  const detail =
+    data?.detail ?? data?.error ?? data?.message ?? error.message ?? 'Request failed';
+  return typeof detail === 'string' ? detail : JSON.stringify(detail);
+}
+
 function formatDownloads(num: number): string {
   if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
   if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
@@ -288,28 +290,28 @@ function formatDownloads(num: number): string {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0d1117',
+    backgroundColor: '#D9DEE5',
   },
   searchContainer: {
     flexDirection: 'row',
     padding: 12,
     gap: 8,
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderBottomWidth: 1,
-    borderBottomColor: '#30363d',
+    borderBottomColor: '#AFBAC8',
   },
   searchInput: {
     flex: 1,
     fontSize: 15,
-    color: '#f0f6fc',
-    backgroundColor: '#21262d',
+    color: '#0E1117',
+    backgroundColor: '#CED6E1',
     borderRadius: 8,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
   searchButton: {
-    backgroundColor: '#58a6ff',
+    backgroundColor: '#0E1117',
     borderRadius: 8,
     paddingHorizontal: 16,
     justifyContent: 'center',
@@ -322,14 +324,14 @@ const styles = StyleSheet.create({
   },
   selectedSection: {
     padding: 16,
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderBottomWidth: 1,
-    borderBottomColor: '#30363d',
+    borderBottomColor: '#AFBAC8',
   },
   selectedTitle: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#8b949e',
+    color: '#4B586A',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 8,
@@ -337,13 +339,13 @@ const styles = StyleSheet.create({
   selectedName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#f0f6fc',
+    color: '#0E1117',
     marginBottom: 12,
   },
   filesTitle: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#f0f6fc',
+    color: '#0E1117',
     marginBottom: 8,
   },
   fileRow: {
@@ -351,7 +353,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 12,
-    backgroundColor: '#21262d',
+    backgroundColor: '#CED6E1',
     borderRadius: 8,
     marginBottom: 8,
   },
@@ -361,18 +363,18 @@ const styles = StyleSheet.create({
   },
   fileName: {
     fontSize: 14,
-    color: '#f0f6fc',
+    color: '#0E1117',
   },
   fileSize: {
     fontSize: 12,
-    color: '#8b949e',
+    color: '#4B586A',
     marginTop: 2,
   },
   downloadButton: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#58a6ff',
+    backgroundColor: '#0E1117',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -382,44 +384,34 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   downloadProgress: {
+    flexDirection: 'row',
     alignItems: 'center',
-    minWidth: 80,
+    gap: 6,
+    minWidth: 110,
+    justifyContent: 'flex-end',
   },
   progressText: {
     fontSize: 12,
-    color: '#58a6ff',
-    marginBottom: 4,
-  },
-  progressBar: {
-    width: 80,
-    height: 4,
-    backgroundColor: '#30363d',
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#58a6ff',
-    borderRadius: 2,
+    color: '#0E1117',
   },
   noFiles: {
     fontSize: 14,
-    color: '#8b949e',
+    color: '#4B586A',
     fontStyle: 'italic',
   },
   listContent: {
     padding: 12,
   },
   modelCard: {
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderRadius: 12,
     padding: 16,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
   modelCardSelected: {
-    borderColor: '#58a6ff',
+    borderColor: '#0E1117',
     backgroundColor: 'rgba(88, 166, 255, 0.05)',
   },
   modelHeader: {
@@ -432,7 +424,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontWeight: '600',
-    color: '#f0f6fc',
+    color: '#0E1117',
   },
   modelStats: {
     flexDirection: 'row',
@@ -440,11 +432,11 @@ const styles = StyleSheet.create({
   },
   statText: {
     fontSize: 12,
-    color: '#8b949e',
+    color: '#4B586A',
   },
   modelAuthor: {
     fontSize: 13,
-    color: '#8b949e',
+    color: '#4B586A',
     marginBottom: 8,
   },
   ggufBadge: {
@@ -457,7 +449,7 @@ const styles = StyleSheet.create({
   ggufBadgeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#3fb950',
+    color: '#1B7A4B',
   },
   emptyContainer: {
     alignItems: 'center',
@@ -466,11 +458,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#f0f6fc',
+    color: '#0E1117',
     marginBottom: 8,
   },
   emptyText: {
     fontSize: 16,
-    color: '#8b949e',
+    color: '#4B586A',
   },
 });

@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Install Haven LLM Studio</title>
   <meta name="description" content="Smart installer for Haven LLM Studio">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Haven LLM Studio">
+  <meta property="og:title" content="Install Haven LLM Studio">
+  <meta property="og:description" content="Smart installer for Haven LLM Studio">
+  <meta property="og:url" content="https://haven-llm-studio.vercel.app/install.html">
+  <meta property="og:image" content="https://haven-llm-studio.vercel.app/logo.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Install Haven LLM Studio">
+  <meta name="twitter:description" content="Smart installer for Haven LLM Studio">
+  <meta name="twitter:image" content="https://haven-llm-studio.vercel.app/logo.svg">
+  <link rel="canonical" href="https://haven-llm-studio.vercel.app/install.html">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -12,28 +23,28 @@
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     :root {
-      --bg: #060a10;
-      --bg-secondary: #0d1220;
-      --bg-tertiary: #141d30;
-      --glass: rgba(255, 255, 255, 0.03);
-      --glass-border: rgba(255, 255, 255, 0.08);
-      --glass-hover: rgba(255, 255, 255, 0.06);
-      --text: #e8edf5;
-      --text-secondary: #8a9bb8;
-      --text-muted: #5a6b85;
-      --accent: #6C8CA3;
-      --accent-light: #8aabc4;
-      --accent-dark: #4a6a82;
-      --accent-glow: rgba(108, 140, 163, 0.2);
-      --purple: #9b8ec4;
-      --success: #5cb88a;
-      --warning: #d4a853;
-      --error: #c47a7a;
-      --border: #1e2a3e;
+      --bg: #D9DEE5;
+      --bg-secondary: #E7ECF2;
+      --bg-tertiary: #CED6E1;
+      --glass: rgba(14, 17, 23, 0.03);
+      --glass-border: rgba(14, 17, 23, 0.08);
+      --glass-hover: rgba(14, 17, 23, 0.06);
+      --text: #0E1117;
+      --text-secondary: #465269;
+      --text-muted: #6B778B;
+      --accent: #0E1117;
+      --accent-light: #374756;
+      --accent-dark: #5A6B82;
+      --accent-glow: rgba(14, 17, 23, 0.10);
+      --purple: #6B5E8A;
+      --success: #1B7A4B;
+      --warning: #9A6B12;
+      --error: #B3261E;
+      --border: #AFBAC8;
       --radius: 16px;
       --radius-sm: 10px;
       --radius-xs: 6px;
-      --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255,255,255,0.05);
+      --glass-shadow: 0 8px 32px rgba(14, 17, 23, 0.10), inset 0 1px 0 rgba(255,255,255,0.7);
     }
 
     html { scroll-behavior: smooth; }
@@ -65,8 +76,8 @@
       width: 200%;
       height: 200%;
       background:
-        radial-gradient(ellipse 600px 600px at 20% 20%, rgba(108, 140, 163, 0.06), transparent),
-        radial-gradient(ellipse 500px 500px at 80% 80%, rgba(155, 142, 196, 0.04), transparent);
+        radial-gradient(ellipse 600px 600px at 20% 20%, rgba(14, 17, 23, 0.04), transparent),
+        radial-gradient(ellipse 500px 500px at 80% 80%, rgba(107, 94, 138, 0.04), transparent);
       animation: bgShift 25s ease-in-out infinite;
       will-change: transform;
       transform: translate3d(0, 0, 0);
@@ -79,11 +90,11 @@
     }
 
     .liquid-glass {
-      background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 50%, rgba(255,255,255,0.05) 100%);
+      background: linear-gradient(135deg, rgba(255,255,255,0.7) 0%, rgba(14, 17, 23, 0.02) 50%, rgba(255,255,255,0.7) 100%);
       backdrop-filter: blur(24px) saturate(180%);
       -webkit-backdrop-filter: blur(24px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.1);
+      border: 1px solid rgba(14, 17, 23, 0.1);
+      box-shadow: 0 8px 32px rgba(14, 17, 23, 0.10), inset 0 1px 0 rgba(14, 17, 23, 0.08), inset 0 -1px 0 rgba(14, 17, 23, 0.1);
       position: relative;
       overflow: hidden;
     }
@@ -95,7 +106,7 @@
       left: -100%;
       width: 200%;
       height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.03), transparent);
+      background: linear-gradient(90deg, transparent, rgba(14, 17, 23, 0.03), transparent);
       animation: liquidShimmer 8s ease-in-out infinite;
       pointer-events: none;
     }

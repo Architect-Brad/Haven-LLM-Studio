@@ -85,7 +85,7 @@ export default function App() {
     if (!serverOnline) return;
     api.getClusterInfo().then(data => {
       if (data.enabled) {
-        setClusterRole(data.role);
+        setClusterRole(data.role as 'master' | 'worker' | null);
         setClusterSize(data.size);
         setClusterNodes(data.nodes || []);
       }
@@ -213,7 +213,7 @@ export default function App() {
           role={clusterRole}
           loading={clusterLoading}
           onRefresh={() => api.getClusterInfo().then(d => {
-            setClusterRole(d.role);
+            setClusterRole(d.role as 'master' | 'worker' | null);
             setClusterSize(d.size);
             setClusterNodes(d.nodes || []);
           })}

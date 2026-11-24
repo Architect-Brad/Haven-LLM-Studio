@@ -52,7 +52,7 @@ async function runBenchmark(
     throw new Error(`Benchmark failed: ${response.status} ${response.statusText}`);
   }
 
-  const data = await response.json();
+  const data: any = await response.json();
   const totalTime = Date.now() - startTime;
 
   const completionTokens = data.usage?.completion_tokens || 0;
@@ -93,7 +93,7 @@ async function runClusterBenchmark(
     throw new Error(`Cluster benchmark failed: ${response.status} ${response.statusText}`);
   }
 
-  const data = await response.json();
+  const data: any = await response.json();
   const totalTime = Date.now() - startTime;
 
   return {
@@ -159,7 +159,7 @@ export async function runClusterBenchmarks(
 
   // First check cluster status
   const statusRes = await fetch(`${clusterUrl}/api/cluster/status`);
-  const status = await statusRes.json();
+  const status: any = await statusRes.json();
 
   console.log(`\n┌─ Cluster: ${status.size} nodes (${status.role})`);
 

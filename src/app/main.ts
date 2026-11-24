@@ -22,7 +22,7 @@ function createWindow(): void {
     minHeight: 700,
     titleBarStyle: 'hidden',
     trafficLightPosition: { x: 16, y: 14 },
-    backgroundColor: '#0d1117',
+    backgroundColor: '#D9DEE5',
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -37,7 +37,7 @@ function createWindow(): void {
     mainWindow.webContents.openDevTools();
   } else {
     // Production build
-    mainWindow.loadFile(path.join(__dirname, 'app', 'index.html'));
+    mainWindow.loadFile(path.join(__dirname, 'index.html'));
   }
 
   mainWindow.on('closed', () => {

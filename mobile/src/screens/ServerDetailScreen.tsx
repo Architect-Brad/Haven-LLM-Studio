@@ -56,7 +56,7 @@ export default function ServerDetailScreen({ route, navigation }: ServerDetailSc
   if (loading && !stats) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#58a6ff" />
+        <ActivityIndicator size="large" color="#0E1117" />
       </View>
     );
   }
@@ -68,7 +68,7 @@ export default function ServerDetailScreen({ route, navigation }: ServerDetailSc
         <Text style={styles.sectionTitle}>Server Info</Text>
         <View style={styles.infoCard}>
           <InfoRow label="URL" value={serverUrl} />
-          <InfoRow label="Status" value={client ? 'Online' : 'Offline'} valueColor={client ? '#3fb950' : '#f85149'} />
+          <InfoRow label="Status" value={client ? 'Online' : 'Offline'} valueColor={client ? '#1B7A4B' : '#B3261E'} />
           <InfoRow label="Platform" value={systemInfo?.platform || '—'} />
           <InfoRow label="Architecture" value={systemInfo?.arch || '—'} />
         </View>
@@ -149,7 +149,7 @@ function InfoRow({ label, value, valueColor }: { label: string; value: string; v
   return (
     <View style={styles.infoRow}>
       <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={[styles.infoValue, { color: valueColor || '#f0f6fc' }]}>{value}</Text>
+      <Text style={[styles.infoValue, { color: valueColor || '#0E1117' }]}>{value}</Text>
     </View>
   );
 }
@@ -164,91 +164,91 @@ function StatCard({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0d1117' },
+  container: { flex: 1, backgroundColor: '#D9DEE5' },
   content: { padding: 16 },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#f0f6fc', marginBottom: 12 },
+  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#0E1117', marginBottom: 12 },
   infoCard: {
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#30363d',
+    borderBottomColor: '#AFBAC8',
   },
-  infoLabel: { fontSize: 14, color: '#8b949e' },
+  infoLabel: { fontSize: 14, color: '#4B586A' },
   infoValue: { fontSize: 14, fontWeight: '500' },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   statCard: {
     flex: 1,
     minWidth: '45%',
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
-  statValue: { fontSize: 24, fontWeight: '700', color: '#58a6ff', marginBottom: 4 },
-  statLabel: { fontSize: 12, color: '#8b949e' },
+  statValue: { fontSize: 24, fontWeight: '700', color: '#0E1117', marginBottom: 4 },
+  statLabel: { fontSize: 12, color: '#4B586A' },
   modelCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderRadius: 12,
     padding: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
   modelInfo: { flex: 1, marginRight: 12 },
-  modelName: { fontSize: 14, fontWeight: '500', color: '#f0f6fc' },
-  modelMeta: { fontSize: 12, color: '#8b949e', marginTop: 2 },
+  modelName: { fontSize: 14, fontWeight: '500', color: '#0E1117' },
+  modelMeta: { fontSize: 12, color: '#4B586A', marginTop: 2 },
   modelBtn: {
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 6,
   },
-  loadBtn: { backgroundColor: '#58a6ff' },
-  unloadBtn: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#f85149' },
+  loadBtn: { backgroundColor: '#0E1117' },
+  unloadBtn: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#B3261E' },
   modelBtnText: { fontSize: 13, fontWeight: '600', color: '#fff' },
   emptyCard: {
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderRadius: 12,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
-  emptyText: { fontSize: 14, color: '#8b949e', marginBottom: 12 },
+  emptyText: { fontSize: 14, color: '#4B586A', marginBottom: 12 },
   browseButton: {
-    backgroundColor: '#58a6ff',
+    backgroundColor: '#0E1117',
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 8,
   },
   browseButtonText: { fontSize: 14, fontWeight: '600', color: '#fff' },
   actionButton: {
-    backgroundColor: '#21262d',
+    backgroundColor: '#CED6E1',
     borderRadius: 8,
     padding: 16,
     alignItems: 'center',
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
   dangerButton: {
-    borderColor: '#f85149',
+    borderColor: '#B3261E',
     backgroundColor: 'rgba(248, 81, 73, 0.1)',
   },
-  actionButtonText: { fontSize: 16, fontWeight: '600', color: '#f0f6fc' },
-  dangerText: { color: '#f85149' },
+  actionButtonText: { fontSize: 16, fontWeight: '600', color: '#0E1117' },
+  dangerText: { color: '#B3261E' },
 });

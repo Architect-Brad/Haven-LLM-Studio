@@ -21,7 +21,6 @@
       "cflags!": [ "-fno-exceptions" ],
       "cflags_cc!": [ "-fno-exceptions" ],
       "defines": [
-        "NAPI_DISABLE_CPP_EXCEPTIONS",
         "GGML_USE_CPU"
       ],
       "conditions": [
@@ -31,7 +30,7 @@
             "CLANG_CXX_LIBRARY": "libc++",
             "MACOSX_DEPLOYMENT_TARGET": "12.0",
             "OTHER_LDFLAGS": [
-              "-lllama",
+              "-llama",
               "-lggml",
               "-framework Accelerate",
               "-framework Foundation"
@@ -39,7 +38,7 @@
           },
           "link_settings": {
             "library_dirs": [
-              "<(module_root_dir)/build/Release"
+              "<(module_root_dir)/build-cmake"
             ]
           }
         }],
@@ -58,7 +57,7 @@
                 "ggml.lib"
               ],
               "AdditionalLibraryDirectories": [
-                "<(module_root_dir)/build/Release"
+                "<(module_root_dir)/build-cmake/Release"
               ]
             }
           }
@@ -67,11 +66,11 @@
           "cflags_cc": [ "-fexceptions" ],
           "link_settings": {
             "libraries": [
-              "-lllama",
+              "-llama",
               "-lggml"
             ],
             "library_dirs": [
-              "<(module_root_dir)/build/Release"
+              "<(module_root_dir)/build-cmake"
             ]
           }
         }]

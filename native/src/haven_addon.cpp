@@ -85,6 +85,8 @@ InferenceConfig HavenAddon::parseConfig(const Napi::Object& obj) {
         config.repeat_penalty = obj.Get("repeat_penalty").As<Napi::Number>().FloatValue();
     if (obj.Has("max_tokens"))
         config.max_tokens = obj.Get("max_tokens").As<Napi::Number>().Int32Value();
+    if (obj.Has("seed"))
+        config.seed = obj.Get("seed").As<Napi::Number>().Int32Value();
 
     // Multi-GPU
     if (obj.Has("multi_gpu"))
@@ -206,26 +208,65 @@ Napi::Value HavenAddon::InferStreaming(const Napi::CallbackInfo& info) {
 
     Napi::Promise::Deferred deferred = Napi::Promise::Deferred::New(env);
 
+    // ThreadSafeFunction marshals calls from the background thread onto the
+    // JS event loop, so the JS callback is never invoked from a worker thread.
+    auto tsfn = Napi::ThreadSafeFunction::New(
+        env,
+        callback,
+        "HavenInferStream",
+        0,   // unlimited queue
+        1    // initial thread count (owned by the worker below)
+    );
+
+    if (!tsfn) {
+        infer_running_ = false;
+        Napi::Error::New(env, "Failed to create thread-safe function").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+
     // Run in background thread to not block event loop
-    std::thread([this, prompt, config, callback, deferred]() mutable {
-        std::lock_guard<std::mutex> lock(infer_mutex_);
+    std::thread([this, prompt, config, tsfn, deferred]() mutable {
+        std::string error;
+        bool stream_closed = false;
 
         try {
+            std::lock_guard<std::mutex> lock(infer_mutex_);
             engine_->inferStreaming(prompt, config, [&](const std::string& token, bool is_end) {
-                // Call JS callback - use TSFN for thread safety in production
-                callback.Call({
-                    Napi::String::New(callback.Env(), token),
-                    Napi::Boolean::New(callback.Env(), is_end)
-                });
+                if (stream_closed) {
+                    return;
+                }
+                try {
+                    tsfn.BlockingCall([token, is_end](Napi::Env env, Napi::Function jsCallback) {
+                        jsCallback.Call({
+                            Napi::String::New(env, token),
+                            Napi::Boolean::New(env, is_end)
+                        });
+                    });
+                } catch (const std::exception&) {
+                    // The TSFN is closing (e.g. the Node.js isolate is shutting
+                    // down) — stop emitting further tokens.
+                    stream_closed = true;
+                }
             });
         } catch (const std::exception& e) {
-            deferred.Reject(Napi::Error::New(callback.Env(), e.what()).Value());
-            infer_running_ = false;
-            return;
+            error = e.what();
         }
 
+        if (!stream_closed) {
+            // Resolve/reject the promise on the JS thread, in order after all tokens
+            tsfn.BlockingCall([deferred, error](Napi::Env env, Napi::Function /*jsCallback*/) {
+                if (!error.empty()) {
+                    deferred.Reject(Napi::Error::New(env, error).Value());
+                } else {
+                    deferred.Resolve(Napi::Boolean::New(env, true));
+                }
+            });
+        }
+
+        // Release the worker's ownership of the TSFN
+        tsfn.Release();
+
         infer_running_ = false;
-        deferred.Resolve(Napi::Boolean::New(callback.Env(), true));
     }).detach();
 
     return deferred.Promise();

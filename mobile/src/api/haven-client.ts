@@ -51,6 +51,14 @@ export interface HealthCheck {
   native: boolean;
 }
 
+export interface ModelDownloadResult {
+  success?: boolean;
+  path?: string;
+  status?: string;
+  message?: string;
+  [key: string]: unknown;
+}
+
 export class HavenClient {
   private axios: AxiosInstance;
   public baseUrl: string;
@@ -94,6 +102,25 @@ export class HavenClient {
 
   async unloadModel(): Promise<void> {
     await this.axios.post('/api/models/unload');
+  }
+
+  /**
+   * Ask the server to download a GGUF file and add it to the model directory.
+   * The request is long-lived because the server streams the file to disk
+   * before responding. Errors reject with the axios error so callers can
+   * distinguish network failures from server-side validation errors.
+   */
+  async downloadModel(repoId: string, filename: string): Promise<ModelDownloadResult> {
+    const { data } = await this.axios.post(
+      '/api/models/download',
+      { repo_id: repoId, filename },
+      { timeout: 10 * 60 * 1000 },
+    );
+
+    if (data && typeof data === 'object') {
+      return data as ModelDownloadResult;
+    }
+    return { message: String(data ?? '') };
   }
 
   async chatCompletion(

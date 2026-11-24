@@ -1,7 +1,20 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { render, Text, Box, useInput, useApp } from 'ink';
-import TextInput from 'ink-text-input';
-import Spinner from 'ink-spinner';
+import React, { useEffect, useState } from 'react';
+import { pathToFileURL } from 'url';
+
+/**
+ * Ink 5 and its companion packages are ESM-only. This project compiles to
+ * CommonJS, and Node cannot require() an ESM graph with top-level await, so
+ * load the UI libraries with a real (non-transpiled) dynamic import. Resolve
+ * the specifier from this module first so imports work from any cwd.
+ */
+const nativeImport = (specifier: string): Promise<any> => {
+  const resolved = pathToFileURL(require.resolve(specifier)).href;
+  return new Function('specifier', 'return import(specifier)')(resolved);
+};
+
+type InkModule = typeof import('ink');
+type TextInputModule = typeof import('ink-text-input');
+type SpinnerModule = typeof import('ink-spinner');
 
 interface Message {
   role: 'user' | 'assistant';
@@ -9,11 +22,26 @@ interface Message {
 }
 
 interface ChatProps {
-  model: string;
-  apiUrl: string;
+  model?: string;
+  apiUrl?: string;
 }
 
-const Chat: React.FC<ChatProps> = ({ model, apiUrl }) => {
+interface ChatDeps {
+  ink: InkModule;
+  TextInput: TextInputModule['default'];
+  Spinner: SpinnerModule['default'];
+}
+
+interface ChatInnerProps extends ChatProps, ChatDeps {}
+
+const ChatInner: React.FC<ChatInnerProps> = ({
+  ink,
+  TextInput,
+  Spinner,
+  model = process.env.HAVEN_MODEL || 'default',
+  apiUrl = (process.env.HAVEN_SERVER_URL || 'http://127.0.0.1:1234').replace(/\/+$/, ''),
+}) => {
+  const { Box, Text, useInput, useApp } = ink;
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -21,63 +49,106 @@ const Chat: React.FC<ChatProps> = ({ model, apiUrl }) => {
   const { exit } = useApp();
 
   useInput((input, key) => {
-    if (input === 'q' && key.ctrl) {
+    if (key.ctrl && (input === 'q' || input === 'c')) {
       exit();
     }
   });
 
-  const handleSend = async () => {
-    if (!inputValue.trim() || isGenerating) return;
+  const errorMessage = (error: any): string => {
+    const message = typeof error?.message === 'string' ? error.message : String(error);
+    return message.includes('fetch failed')
+      ? `Cannot reach ${apiUrl}. Start the server with 'haven serve'.`
+      : message;
+  };
 
-    const userMessage: Message = { role: 'user', content: inputValue.trim() };
-    setMessages(prev => [...prev, userMessage]);
+  const handleSend = async () => {
+    const prompt = inputValue.trim();
+    if (!prompt || isGenerating) return;
+
+    const userMessage: Message = { role: 'user', content: prompt };
+    const history = [...messages, userMessage];
+    setMessages(history);
     setInputValue('');
     setIsGenerating(true);
     setCurrentResponse('');
 
+    let fullText = '';
     try {
       const response = await fetch(`${apiUrl}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: [...messages, userMessage],
-          model: model,
+          messages: history,
+          model,
           stream: true,
           max_tokens: 512,
         }),
       });
 
+      if (!response.ok) {
+        let detail = `HTTP ${response.status} ${response.statusText}`;
+        try {
+          const body: any = await response.json();
+          if (typeof body?.error === 'string') detail = body.error;
+          else if (typeof body?.error?.message === 'string') detail = body.error.message;
+          else if (typeof body?.message === 'string') detail = body.message;
+        } catch {
+          // Keep the HTTP status as the error detail.
+        }
+        throw new Error(detail);
+      }
+
       const reader = response.body?.getReader();
+      if (!reader) throw new Error('Server returned no response stream');
+
       const decoder = new TextDecoder();
-      let fullText = '';
+      let buffer = '';
 
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
 
-          const chunk = decoder.decode(value);
-          const lines = chunk.split('\n').filter(line => line.startsWith('data: '));
+        // SSE events can straddle network chunks, so keep a leftover buffer.
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
 
-          for (const line of lines) {
-            const data = line.replace('data: ', '');
-            if (data === '[DONE]') continue;
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const data = trimmed.slice(5).trim();
+          if (!data || data === '[DONE]') continue;
 
-            try {
-              const parsed = JSON.parse(data);
-              const token = parsed.choices?.[0]?.delta?.content || '';
-              fullText += token;
-              setCurrentResponse(fullText);
-            } catch {}
+          let parsed: any;
+          try {
+            parsed = JSON.parse(data);
+          } catch {
+            continue;
+          }
+          if (parsed?.error) {
+            throw new Error(
+              typeof parsed.error === 'string' ? parsed.error : parsed.error.message || 'stream error'
+            );
+          }
+          const token = parsed?.choices?.[0]?.delta?.content || parsed?.choices?.[0]?.text || '';
+          if (token) {
+            fullText += token;
+            setCurrentResponse(fullText);
           }
         }
       }
 
-      setMessages(prev => [...prev, { role: 'assistant', content: fullText }]);
-      setCurrentResponse('');
-    } catch (error) {
-      setCurrentResponse(`\n❌ Error: ${error.message}`);
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: fullText.trim() || '(empty response)',
+      }]);
+    } catch (error: any) {
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: `❌ Error: ${errorMessage(error)}`,
+      }]);
     } finally {
+      setCurrentResponse('');
       setIsGenerating(false);
     }
   };
@@ -126,6 +197,34 @@ const Chat: React.FC<ChatProps> = ({ model, apiUrl }) => {
       </Box>
     </Box>
   );
+};
+
+const Chat: React.FC<ChatProps> = (props) => {
+  const [deps, setDeps] = useState<ChatDeps | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([
+      nativeImport('ink') as Promise<InkModule>,
+      nativeImport('ink-text-input') as Promise<TextInputModule>,
+      nativeImport('ink-spinner') as Promise<SpinnerModule>,
+    ]).then(([ink, textInput, spinner]) => {
+      if (mounted) {
+        setDeps({ ink, TextInput: textInput.default, Spinner: spinner.default });
+      }
+    }).catch((error: any) => {
+      if (mounted) setLoadError(error?.message || String(error));
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  if (loadError) {
+    console.error(`❌ Failed to load chat UI: ${loadError}`);
+    return null;
+  }
+  if (!deps) return null;
+  return <ChatInner {...deps} {...props} />;
 };
 
 export default Chat;

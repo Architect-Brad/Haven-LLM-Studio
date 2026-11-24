@@ -32,7 +32,7 @@ export class DesktopIntegration {
       path.join(__dirname, '../../icons/icon.svg'),
     ];
 
-    let trayIcon: nativeImage | null = null;
+    let trayIcon: Electron.NativeImage | null = null;
     for (const iconPath of iconPaths) {
       if (fs.existsSync(iconPath)) {
         trayIcon = nativeImage.createFromPath(iconPath);
@@ -231,7 +231,7 @@ export class DesktopIntegration {
     const notification = new Notification({
       title,
       body,
-      icon: this.tray?.getImage(),
+      icon: undefined,
     });
     notification.show();
   }

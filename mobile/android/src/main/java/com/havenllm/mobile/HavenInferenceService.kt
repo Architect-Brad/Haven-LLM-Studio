@@ -3,11 +3,14 @@ package com.havenllm.mobile
 import android.app.*
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import com.facebook.react.bridge.ReactApplicationContext
 import com.havenllm.mobile.R
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Haven Inference Foreground Service
@@ -26,10 +29,20 @@ class HavenInferenceService : Service() {
         const val EXTRA_PROMPT = "prompt"
         const val EXTRA_CONFIG = "config"
         const val EXTRA_STATUS = "status"
+        const val EXTRA_MODEL_PATH = "model_path"
 
         private var wakeLock: PowerManager.WakeLock? = null
         var isRunning = false
             private set
+    }
+
+    private val cancelRequested = AtomicBoolean(false)
+    private var inferenceThread: Thread? = null
+
+    // Native methods are static in the C++ layer; a lightweight module instance
+    // is enough to reach them from the service (no Catalyst instance is needed).
+    private val nativeBridge: HavenNativeModule by lazy {
+        HavenNativeModule(ReactApplicationContext(applicationContext))
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -43,17 +56,20 @@ class HavenInferenceService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START_INFERENCE -> {
-                startForeground(NOTIFICATION_ID, createNotification("Starting inference..."))
-                acquireWakeLock()
-                // Start inference in background thread
-                startInference(intent.getStringExtra(EXTRA_PROMPT) ?: "")
+                showForeground()
+                val prompt = intent.getStringExtra(EXTRA_PROMPT) ?: ""
+                if (prompt.isBlank()) {
+                    updateNotification("Ready — no pending inference request")
+                } else {
+                    acquireWakeLock()
+                    startInference(
+                        prompt,
+                        intent.getStringExtra(EXTRA_CONFIG) ?: "{}",
+                        intent.getStringExtra(EXTRA_MODEL_PATH)
+                    )
+                }
             }
-            ACTION_STOP_INFERENCE -> {
-                stopInference()
-                releaseWakeLock()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            }
+            ACTION_STOP_INFERENCE -> stopInferenceAndSelf()
             ACTION_UPDATE_STATUS -> {
                 val status = intent.getStringExtra(EXTRA_STATUS) ?: "Processing..."
                 updateNotification(status)
@@ -64,9 +80,30 @@ class HavenInferenceService : Service() {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        cancelRequested.set(true)
+        nativeBridgeSafe()?.cancelInference()
         releaseWakeLock()
         isRunning = false
+        super.onDestroy()
+    }
+
+    private fun nativeBridgeSafe(): HavenNativeModule? = try {
+        nativeBridge
+    } catch (e: Throwable) {
+        null
+    }
+
+    private fun showForeground() {
+        val notification = createNotification("Starting inference...")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     // ── Wake Lock (Prevents CPU sleep) ─────────────────────────
@@ -92,27 +129,81 @@ class HavenInferenceService : Service() {
 
     // ── Inference ───────────────────────────────────────────────
 
-    private fun startInference(prompt: String) {
-        Thread {
+    private fun startInference(prompt: String, configJson: String, modelPath: String?) {
+        cancelRequested.set(false)
+        nativeBridgeSafe()?.cancelInference()
+
+        val thread = Thread {
             try {
                 updateNotification("Loading model...")
 
-                // TODO: Call native inference
-                // HavenNativeModule.infer(prompt, config)
+                if (!nativeBridge.isLoadedSync() && !modelPath.isNullOrBlank()) {
+                    if (!nativeBridge.loadModelSync(modelPath, configJson)) {
+                        updateNotification("Could not load model — check the model path")
+                        return@Thread
+                    }
+                }
+
+                if (!nativeBridge.isLoadedSync()) {
+                    updateNotification("No model loaded — open the app to load one")
+                    return@Thread
+                }
+
+                if (cancelRequested.get()) return@Thread
 
                 updateNotification("Generating response...")
+                val resultJson = nativeBridge.inferSync(prompt, configJson)
 
-                // Update notification with progress
-                updateNotification("Inference complete")
+                if (cancelRequested.get()) {
+                    updateNotification("Inference stopped")
+                    return@Thread
+                }
 
-            } catch (e: Exception) {
-                updateNotification("Error: ${e.message}")
+                val tokens = nativeBridge.parseResultTokens(resultJson)
+                val preview = nativeBridge.parseResultText(resultJson).take(80)
+                val summary = if (preview.isBlank()) {
+                    "Inference complete · $tokens tokens"
+                } else {
+                    "Inference complete · $tokens tokens · $preview"
+                }
+                updateNotification(summary)
+            } catch (e: Throwable) {
+                if (!cancelRequested.get()) {
+                    updateNotification("Inference error: ${e.message ?: "Unknown error"}")
+                }
+            } finally {
+                // The wake lock is only needed while inference is actually running.
+                releaseWakeLock()
+                inferenceThread = null
             }
-        }.start()
+        }.apply {
+            isDaemon = true
+            name = "haven-inference"
+        }
+
+        inferenceThread = thread
+        thread.start()
     }
 
     private fun stopInference() {
-        // TODO: Signal native layer to stop
+        cancelRequested.set(true)
+        nativeBridgeSafe()?.cancelInference()
+        // The current JNI layer has no cancellation hook inside llama.cpp's
+        // generation loop; the flags above stop event delivery and reporting.
+        inferenceThread?.interrupt()
+        updateNotification("Stopping inference...")
+    }
+
+    private fun stopInferenceAndSelf() {
+        stopInference()
+        releaseWakeLock()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+        stopSelf()
     }
 
     // ── Notifications ───────────────────────────────────────────
@@ -136,10 +227,11 @@ class HavenInferenceService : Service() {
     }
 
     private fun createNotification(text: String): Notification {
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = PendingIntent.getActivity(
             this,
             0,
-            packageManager.getLaunchIntentForPackage(packageName),
+            launchIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 

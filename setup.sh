@@ -86,8 +86,8 @@ fi
 if [ "$CMAKE_AVAILABLE" = true ] && [ -d "native/third_party/llama.cpp" ]; then
     log_step "Building native core..."
     cd native
-    cmake -B build -DCMAKE_BUILD_TYPE=Release 2>&1 | tail -5
-    cmake --build build --config Release 2>&1 | tail -5
+    cmake -B build-cmake -DCMAKE_BUILD_TYPE=Release 2>&1 | tail -5
+    cmake --build build-cmake --config Release 2>&1 | tail -5
     cd ..
     log_info "Native core built ✓"
 else
@@ -95,14 +95,18 @@ else
     log_info "Server will run in mock mode — inference will return placeholder responses"
 fi
 
-# ── Step 5: Configure N-API addon ────────────────────────────
-log_step "Configuring N-API addon..."
+# ── Step 5: Build N-API addon ────────────────────────────────
+log_step "Building N-API addon..."
 cd native
-node-gyp configure 2>/dev/null || {
-    log_warn "node-gyp configure failed — addon will build on first 'npm run build:native-addon'"
+npx node-gyp rebuild 2>&1 | tail -5 || {
+    log_warn "node-gyp rebuild failed — server will run in mock mode"
 }
 cd ..
-log_info "N-API addon configured ✓"
+if [ -f native/build/Release/haven_core.node ]; then
+    log_info "N-API addon built ✓"
+else
+    log_warn "N-API addon not found — server will run in mock mode"
+fi
 
 # ── Step 6: Create default directories ───────────────────────
 log_step "Creating default directories..."

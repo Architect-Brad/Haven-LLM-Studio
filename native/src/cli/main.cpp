@@ -52,6 +52,8 @@ static InferenceConfig parseConfig(int argc, char** argv, int& i) {
             config.repeat_penalty = std::stof(argv[++i]);
         else if (strcmp(argv[i], "--max-tokens") == 0 && i + 1 < argc)
             config.max_tokens = std::stoi(argv[++i]);
+        else if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc)
+            config.seed = std::stoi(argv[++i]);
         else if (strcmp(argv[i], "--multi-gpu") == 0)
             config.multi_gpu = true;
         else if (strcmp(argv[i], "--main-gpu") == 0 && i + 1 < argc)

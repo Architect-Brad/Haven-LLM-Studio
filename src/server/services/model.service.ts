@@ -36,6 +36,15 @@ export class ModelService extends EventEmitter {
   }
 
   private getDefaultModelsDir(): string {
+    const configured = process.env.HAVEN_MODELS_DIR;
+    if (configured) {
+      // Expand a leading ~ so the documented default works everywhere.
+      if (configured === '~' || configured.startsWith('~/')) {
+        const home = process.env.HOME || process.env.USERPROFILE || '.';
+        return join(home, configured.slice(2));
+      }
+      return configured;
+    }
     const home = process.env.HOME || process.env.USERPROFILE || '.';
     return join(home, '.haven', 'models');
   }
@@ -161,6 +170,12 @@ export class ModelService extends EventEmitter {
    * Delete a model file
    */
   async deleteModel(modelName: string): Promise<void> {
+    // Only simple filenames are allowed - never allow traversal out of the
+    // models directory via a crafted :name path parameter.
+    if (!modelName || modelName.includes('/') || modelName.includes('\\') || modelName.includes('..')) {
+      throw new Error('Invalid model name');
+    }
+
     const modelPath = join(this.modelsDir, modelName);
 
     if (!existsSync(modelPath)) {
@@ -182,7 +197,7 @@ export class ModelService extends EventEmitter {
   async downloadFromHuggingFace(
     repoId: string,
     filename: string,
-    onProgress?: (progress: number, speed: number) => void
+    onProgress?: (progress: import('../utils/huggingface.js').DownloadProgress) => void
   ): Promise<string> {
     const { downloadFile } = await import('../utils/huggingface.js');
 
@@ -218,9 +233,11 @@ export class ModelService extends EventEmitter {
 
   private detectModelType(filename: string): ModelInfo['type'] {
     const lower = filename.toLowerCase();
+    // Quantization hints in the name take precedence over the container
+    // extension (e.g. model-awq.gguf is an AWQ model, not a plain GGUF).
+    if (lower.includes('awq')) return 'awq';
     if (lower.endsWith('.gguf')) return 'gguf';
     if (lower.endsWith('.bin')) return 'gptq';
-    if (lower.includes('awq')) return 'awq';
     return 'other';
   }
 

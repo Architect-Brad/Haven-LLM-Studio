@@ -20,14 +20,14 @@ export default function App() {
           <Stack.Navigator
             screenOptions={{
               headerStyle: {
-                backgroundColor: '#161b22',
+                backgroundColor: '#E7ECF2',
               },
-              headerTintColor: '#f0f6fc',
+              headerTintColor: '#0E1117',
               headerTitleStyle: {
                 fontWeight: '600',
               },
               contentStyle: {
-                backgroundColor: '#0d1117',
+                backgroundColor: '#D9DEE5',
               },
             }}
           >

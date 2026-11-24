@@ -15,11 +15,16 @@ import { createSecurityMiddleware } from './services/security.js';
 import { VPANUserService } from './services/vpan-users.js';
 import { VPANRequestQueue } from './services/vpan-queue.js';
 import { isNativeAvailable, getLoadError, getNativeAddon } from './services/native-loader.js';
+import { setupSwagger } from './utils/swagger.js';
+import { loadConfig } from './utils/config.js';
+
+// Load .env / config.json before reading any HAVEN_* settings.
+loadConfig();
 
 const PORT = process.env.HAVEN_PORT ? parseInt(process.env.HAVEN_PORT) : 1234;
 const HOST = process.env.HAVEN_HOST || '127.0.0.1';
 
-class HavenServer {
+export class HavenServer {
   private app: Express;
   private inferenceService: InferenceService;
   private modelService: ModelService;
@@ -29,7 +34,7 @@ class HavenServer {
   private vpanRequestQueue: VPANRequestQueue;
   private security: ReturnType<typeof createSecurityMiddleware>;
   private httpServer: any;
-  private wss: WebSocketServer;
+  private wss!: WebSocketServer;
 
   constructor() {
     this.app = express();
@@ -47,20 +52,29 @@ class HavenServer {
       apiKey: {
         enabled: !!process.env.HAVEN_API_KEY,
         keys: process.env.HAVEN_API_KEY ? [process.env.HAVEN_API_KEY] : [],
+        header: 'X-Haven-API-Key',
       },
       rateLimit: {
         enabled: process.env.HAVEN_RATE_LIMIT !== 'false',
         maxRequests: parseInt(process.env.HAVEN_RATE_LIMIT_MAX || '100'),
         windowMs: parseInt(process.env.HAVEN_RATE_LIMIT_WINDOW || '60000'),
       },
+      cors: {
+        allowedOrigins: (process.env.HAVEN_CORS_ORIGINS || '')
+          .split(',')
+          .map((origin) => origin.trim())
+          .filter(Boolean),
+        allowLocalhost: true,
+      },
     });
 
     this.setupMiddleware();
     this.setupRoutes();
     this.setupVPANRoutes();
+    // Cluster service must exist before its routes are registered.
+    this.setupCluster();
     this.setupClusterRoutes();
     this.setupWebSocket();
-    this.setupCluster();
   }
 
   private setupMiddleware(): void {
@@ -70,15 +84,31 @@ class HavenServer {
     // CORS for localhost
     this.app.use(this.security.cors);
 
+    // Interactive API docs (public, before auth/rate limiting)
+    setupSwagger(this.app);
+
     // Rate limiting
     this.app.use(this.security.rateLimiter);
 
-    // API key auth (if enabled)
-    this.app.use(this.security.apiKeyAuth);
+    // API key auth: accept either the global HAVEN_API_KEY or a VPAN user key.
+    this.app.use((req, res, next) => {
+      const key = req.headers['x-haven-api-key'] as string | undefined;
+      if (key) {
+        const vpanUser = this.vpanUserService.getUserByApiKey(key);
+        if (vpanUser) {
+          (req as any).vpanUser = vpanUser;
+          return next();
+        }
+      }
+      return this.security.apiKeyAuth(req, res, next);
+    });
 
     // Body parsing with limits
-    this.app.use(express.json({ limit: this.security.requestLimits }));
-    this.app.use(express.raw({ limit: this.security.requestLimits, type: 'application/octet-stream' }));
+    this.app.use(express.json({ limit: this.security.maxBodySize }));
+    this.app.use(express.raw({ limit: this.security.maxBodySize, type: 'application/octet-stream' }));
+
+    // Body is parsed at this point, so prompt/message size checks can run.
+    this.app.use(this.security.requestLimits);
   }
 
   private setupRoutes(): void {
@@ -143,8 +173,10 @@ class HavenServer {
           return res.status(400).json({ error: 'model_path is required' });
         }
 
+        // ModelService owns native model loading (and metadata). Reusing that
+        // load avoids calling addon.loadModel() twice for the same request.
         await this.modelService.loadModel(model_path, config);
-        await this.inferenceService.initialize(model_path, config);
+        this.inferenceService.setModelLoaded(model_path);
 
         res.json({
           success: true,
@@ -161,6 +193,32 @@ class HavenServer {
         await this.inferenceService.unload();
         await this.modelService.unloadModel();
         res.json({ success: true });
+      } catch (error: any) {
+        res.status(500).json({ error: error.message });
+      }
+    });
+
+    // Download a GGUF file from HuggingFace into the models directory.
+    this.app.post('/api/models/download', async (req: Request, res: Response) => {
+      try {
+        const repoId = req.body.repo_id || req.body.repoId;
+        const filename = req.body.filename;
+
+        if (!repoId || !filename) {
+          return res.status(400).json({ error: 'repo_id and filename are required' });
+        }
+
+        const path = await this.modelService.downloadFromHuggingFace(repoId, filename);
+        res.json({ success: true, path, filename });
+      } catch (error: any) {
+        res.status(500).json({ error: error.message });
+      }
+    });
+
+    this.app.delete('/api/models/:name', async (req: Request, res: Response) => {
+      try {
+        await this.modelService.deleteModel(req.params.name);
+        res.json({ success: true, name: req.params.name });
       } catch (error: any) {
         res.status(500).json({ error: error.message });
       }
@@ -223,7 +281,7 @@ class HavenServer {
         }
 
         // Convert chat messages to prompt
-        const prompt = this.formatChatPrompt(messages);
+        const prompt = this.formatChatPrompt(messages, model);
 
         if (stream) {
           await this.handleStreamingCompletion(req, res, prompt, options);
@@ -299,7 +357,8 @@ class HavenServer {
             prompt_tokens: inputs.reduce((sum: number, t: string) => sum + t.split(/\s+/).length, 0),
             total_tokens: inputs.reduce((sum: number, t: string) => sum + t.split(/\s+/).length, 0),
           },
-        });
+          });
+        }
       } catch (error: any) {
         res.status(500).json({ error: error.message });
       }
@@ -323,38 +382,81 @@ class HavenServer {
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
 
-    // Handle client disconnect
+    // Handle client disconnect. `req` emits 'close' when the request body has
+    // been consumed (not when the socket closes), so watch the response.
     const onClientClose = () => {
-      if (!streamEnded) {
+      if (!streamEnded && !res.writableEnded) {
         console.log('[Stream] Client disconnected, cleaning up');
         streamEnded = true;
       }
     };
-    req.on('close', onClientClose);
+    res.on('close', onClientClose);
+
+    const stops: string[] = Array.isArray(options.stop)
+      ? options.stop.filter(Boolean)
+      : options.stop ? [String(options.stop)] : [];
+    let stopBuffer = '';
+    let stopped = false;
+
+    const writeChunk = (chunk: string) => {
+      if (streamEnded || !chunk) return;
+
+      const data = JSON.stringify({
+        id: `haven-${Date.now()}`,
+        object: 'chat.completion.chunk',
+        created: Math.floor(Date.now() / 1000),
+        model: options.model || 'default',
+        choices: [{
+          index: 0,
+          delta: { content: chunk },
+          finish_reason: null,
+        }],
+      });
+
+      const writeSuccess = res.write(`data: ${data}\n\n`);
+
+      if (!writeSuccess) {
+        console.warn('[Stream] Backpressure detected, pausing');
+      }
+    };
 
     try {
       await this.inferenceService.completeStreaming(prompt, options, (chunk: string) => {
-        if (streamEnded) return;
+        if (streamEnded || stopped) return;
 
-        const data = JSON.stringify({
-          id: `haven-${Date.now()}`,
-          object: 'chat.completion.chunk',
-          created: Math.floor(Date.now() / 1000),
-          model: options.model || 'default',
-          choices: [{
-            index: 0,
-            delta: { content: chunk },
-            finish_reason: null,
-          }],
-        });
+        stopBuffer += chunk;
 
-        const writeSuccess = res.write(`data: ${data}\n\n`);
+        if (stops.length > 0) {
+          // Emit everything before the earliest stop sequence and finish.
+          let cut = -1;
+          for (const stop of stops) {
+            const index = stopBuffer.indexOf(stop);
+            if (index >= 0 && (cut < 0 || index < cut)) cut = index;
+          }
+          if (cut >= 0) {
+            writeChunk(stopBuffer.slice(0, cut));
+            stopped = true;
+            return;
+          }
 
-        // Handle backpressure
-        if (!writeSuccess) {
-          console.warn('[Stream] Backpressure detected, pausing');
-          // In production, would pause the inference here
+          // Hold back a partial stop sequence that may complete next chunk.
+          let hold = 0;
+          for (const stop of stops) {
+            for (let i = 1; i < stop.length; i++) {
+              if (stopBuffer.endsWith(stop.slice(0, i))) hold = Math.max(hold, i);
+            }
+          }
+          if (hold > 0) {
+            writeChunk(stopBuffer.slice(0, stopBuffer.length - hold));
+            stopBuffer = stopBuffer.slice(stopBuffer.length - hold);
+          } else {
+            writeChunk(stopBuffer);
+            stopBuffer = '';
+          }
+          return;
         }
+
+        writeChunk(chunk);
       });
 
       if (!streamEnded) {
@@ -395,22 +497,61 @@ class HavenServer {
         streamEnded = true;
       }
     } finally {
-      req.removeListener('close', onClientClose);
+      res.removeListener('close', onClientClose);
     }
   }
 
-  private formatChatPrompt(messages: any[]): string {
-    // Detect if messages follow chat template format
-    const hasSystemMessage = messages.length > 0 && messages[0].role === 'system';
+  private formatChatPrompt(messages: any[], modelHint?: string): string {
+    const hint = (modelHint || this.modelService.getLoadedModel() || '').toLowerCase();
 
+    // Llama 3 / 3.1
+    if (hint.includes('llama-3') || hint.includes('llama3')) {
+      let prompt = '<|begin_of_text|>';
+      for (const message of messages) {
+        prompt += `<|start_header_id|>${message.role}<|end_header_id|>\n\n${message.content}<|eot_id|>`;
+      }
+      return prompt + '<|start_header_id|>assistant<|end_header_id|>\n\n';
+    }
+
+    // ChatML (Qwen, Phi, many fine-tunes)
+    if (hint.includes('qwen') || hint.includes('phi') || hint.includes('chatml')) {
+      let prompt = '';
+      for (const message of messages) {
+        prompt += `<|im_start|>${message.role}\n${message.content}<|im_end|>\n`;
+      }
+      return prompt + '<|im_start|>assistant\n';
+    }
+
+    // Mistral / Mixtral Instruct
+    if (hint.includes('mistral') || hint.includes('mixtral')) {
+      let prompt = '';
+      for (const message of messages) {
+        const content = message.role === 'system'
+          ? message.content
+          : `${message.role}: ${message.content}`;
+        prompt += `[INST] ${content} [/INST]\n`;
+      }
+      return prompt;
+    }
+
+    // Gemma
+    if (hint.includes('gemma')) {
+      let prompt = '';
+      for (const message of messages) {
+        const role = message.role === 'assistant' ? 'model' : 'user';
+        prompt += `<start_of_turn>${role}\n${message.content}<end_of_turn>\n`;
+      }
+      return prompt + '<start_of_turn>model\n';
+    }
+
+    // Fallback: Llama-2 style (kept for compatibility with older models).
+    const hasSystemMessage = messages.length > 0 && messages[0].role === 'system';
     if (hasSystemMessage) {
-      // Include system prompt
       const systemPrompt = messages[0].content;
       const remainingMessages = messages.slice(1);
-
       return (
         `<|system|>\n${systemPrompt}</s>\n` +
-        remainingMessages.map(m => {
+        remainingMessages.map((m: any) => {
           const role = m.role === 'user' ? 'user' : 'assistant';
           return `<|${role}|>\n${m.content}</s>`;
         }).join('\n') +
@@ -418,8 +559,7 @@ class HavenServer {
       );
     }
 
-    // Default chat format
-    return messages.map(m => {
+    return messages.map((m: any) => {
       const role = m.role === 'user' ? 'user' : 'assistant';
       return `<|${role}|>\n${m.content}</s>`;
     }).join('\n') + '\n<|assistant|>\n';
@@ -448,7 +588,18 @@ class HavenServer {
       maxWorkers: parseInt(process.env.HAVEN_MAX_WORKERS || '10'),
       authToken: process.env.HAVEN_CLUSTER_TOKEN,
       autoReconnect: true,
-    }, this.systemMonitor);
+    }, this.systemMonitor, async (prompt, config, onChunk) => {
+      if (onChunk) {
+        let fullText = '';
+        await this.inferenceService.completeStreaming(prompt, config as any, (chunk) => {
+          fullText += chunk;
+          onChunk(chunk);
+        });
+        return fullText;
+      }
+      const result = await this.inferenceService.complete(prompt, config as any);
+      return result.text;
+    });
 
     this.clusterService.on('node:joined', (node) => {
       console.log(`[Cluster] Node joined: ${node.name}`);
@@ -528,28 +679,34 @@ class HavenServer {
     });
 
     // Pipeline nodes status
-    this.app.get('/api/vpan/nodes', (req: Request, res: Response) => {
-      // Return mock data for now - would connect to pipeline coordinator
-      res.json([
-        {
-          id: 'node-1',
-          name: 'Dad\'s PC (RTX 4070)',
-          status: 'online',
-          layers: { start: 0, end: 15 },
-          latency: 45,
-          vram: '8 GB',
-          tokens: 12500,
-        },
-        {
-          id: 'node-2',
-          name: 'Mom\'s MacBook (M1)',
-          status: 'online',
-          layers: { start: 16, end: 28 },
-          latency: 62,
-          vram: 'Unified',
-          tokens: 8200,
-        },
-      ]);
+    this.app.get('/api/vpan/nodes', (_req: Request, res: Response) => {
+      const info = this.systemMonitor.getSystemInfo();
+      const localNode = {
+        id: process.env.HAVEN_NODE_ID || 'local',
+        name: process.env.HAVEN_NODE_NAME || `${info.platform} (${info.arch})`,
+        status: 'online',
+        role: this.clusterService?.getThisNode()?.role || 'master',
+        layers: { start: 0, end: -1 }, // full model unless pipeline layers are assigned
+        memoryBytes: info.memory.total,
+        cpuCores: info.cpu.cores,
+        loadedModel: this.modelService.getLoadedModel(),
+      };
+
+      if (!this.clusterService) {
+        return res.json([localNode]);
+      }
+
+      const nodes = this.clusterService.getNodes().map((node) => ({
+        id: node.id,
+        name: node.name,
+        status: node.status,
+        role: node.role,
+        layers: { start: 0, end: -1 },
+        memoryBytes: node.capabilities?.totalRamBytes || 0,
+        cpuCores: node.capabilities?.cpuCores || 0,
+        loadedModel: node.loadedModel,
+      }));
+      res.json([localNode, ...nodes]);
     });
 
     // Queue status
@@ -745,6 +902,8 @@ class HavenServer {
   }
 }
 
-// Start server
-const server = new HavenServer();
-server.start().catch(console.error);
+// Start server only when executed directly (tests import the class).
+if (require.main === module) {
+  const server = new HavenServer();
+  server.start().catch(console.error);
+}

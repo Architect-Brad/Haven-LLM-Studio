@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Haven Chat — Family AI</title>
   <meta name="description" content="Chat with your family's private AI">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Haven LLM Studio">
+  <meta property="og:title" content="Haven Chat — Family AI">
+  <meta property="og:description" content="Chat with your family's private AI">
+  <meta property="og:url" content="https://haven-llm-studio.vercel.app/chat.html">
+  <meta property="og:image" content="https://haven-llm-studio.vercel.app/logo.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Haven Chat — Family AI">
+  <meta name="twitter:description" content="Chat with your family's private AI">
+  <meta name="twitter:image" content="https://haven-llm-studio.vercel.app/logo.svg">
+  <link rel="canonical" href="https://haven-llm-studio.vercel.app/chat.html">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -12,28 +23,28 @@
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     :root {
-      --bg: #060a10;
-      --bg-secondary: #0d1220;
-      --bg-tertiary: #141d30;
-      --glass: rgba(255, 255, 255, 0.03);
-      --glass-border: rgba(255, 255, 255, 0.08);
-      --glass-hover: rgba(255, 255, 255, 0.06);
-      --text: #e8edf5;
-      --text-secondary: #8a9bb8;
-      --text-muted: #5a6b85;
-      --accent: #6C8CA3;
-      --accent-light: #8aabc4;
-      --accent-dark: #4a6a82;
-      --accent-glow: rgba(108, 140, 163, 0.2);
-      --purple: #9b8ec4;
-      --success: #5cb88a;
-      --warning: #d4a853;
-      --error: #c47a7a;
-      --border: #1e2a3e;
+      --bg: #D9DEE5;
+      --bg-secondary: #E7ECF2;
+      --bg-tertiary: #CED6E1;
+      --glass: rgba(14, 17, 23, 0.03);
+      --glass-border: rgba(14, 17, 23, 0.08);
+      --glass-hover: rgba(14, 17, 23, 0.06);
+      --text: #0E1117;
+      --text-secondary: #465269;
+      --text-muted: #6B778B;
+      --accent: #0E1117;
+      --accent-light: #374756;
+      --accent-dark: #5A6B82;
+      --accent-glow: rgba(14, 17, 23, 0.10);
+      --purple: #6B5E8A;
+      --success: #1B7A4B;
+      --warning: #9A6B12;
+      --error: #B3261E;
+      --border: #AFBAC8;
       --radius: 16px;
       --radius-sm: 10px;
       --radius-xs: 6px;
-      --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255,255,255,0.05);
+      --glass-shadow: 0 8px 32px rgba(14, 17, 23, 0.10), inset 0 1px 0 rgba(255,255,255,0.7);
     }
 
     html { scroll-behavior: smooth; }
@@ -66,8 +77,8 @@
       width: 200%;
       height: 200%;
       background:
-        radial-gradient(ellipse 600px 600px at 20% 20%, rgba(108, 140, 163, 0.06), transparent),
-        radial-gradient(ellipse 500px 500px at 80% 80%, rgba(155, 142, 196, 0.04), transparent);
+        radial-gradient(ellipse 600px 600px at 20% 20%, rgba(14, 17, 23, 0.04), transparent),
+        radial-gradient(ellipse 500px 500px at 80% 80%, rgba(107, 94, 138, 0.04), transparent);
       animation: bgShift 25s ease-in-out infinite;
       will-change: transform;
       transform: translate3d(0, 0, 0);
@@ -92,11 +103,11 @@
       width: 100%;
       max-width: 400px;
       padding: 32px;
-      background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 50%, rgba(255,255,255,0.05) 100%);
+      background: linear-gradient(135deg, rgba(255,255,255,0.7) 0%, rgba(14, 17, 23, 0.02) 50%, rgba(255,255,255,0.7) 100%);
       backdrop-filter: blur(24px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(14, 17, 23, 0.1);
       border-radius: var(--radius);
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      box-shadow: 0 8px 32px rgba(14, 17, 23, 0.10), inset 0 1px 0 rgba(14, 17, 23, 0.08);
       text-align: center;
     }
 
@@ -140,7 +151,7 @@
       transition: all 0.2s;
     }
 
-    .login-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(108, 140, 163, 0.4); }
+    .login-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(14, 17, 23, 0.18); }
     .login-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
     .login-error {
@@ -298,7 +309,7 @@
       white-space: nowrap;
     }
 
-    .send-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(108, 140, 163, 0.4); }
+    .send-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(14, 17, 23, 0.18); }
     .send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
     .chat-footer {
@@ -326,6 +337,7 @@
     <div class="login-card">
       <h1>Haven Chat</h1>
       <p>Enter your API key to start chatting with your family's private AI.</p>
+      <input type="url" class="login-input" id="serverUrlInput" placeholder="Haven server URL (e.g. http://192.168.1.10:1234)" autocomplete="off">
       <input type="password" class="login-input" id="apiKeyInput" placeholder="Your API key (vpan_...)" autocomplete="off">
       <button class="login-btn" id="loginBtn" onclick="login()">Start Chatting</button>
       <div class="login-error" id="loginError">Invalid API key. Please try again.</div>
@@ -366,23 +378,43 @@
     let isGenerating = false;
     let conversationHistory = [];
 
+    // The static site and the inference server are usually on different
+    // hosts, so talk to the user's Haven server rather than this page's host.
+    function getServerUrl() {
+      const input = document.getElementById('serverUrlInput');
+      const value = (input && input.value.trim()) || localStorage.getItem('haven_server_url') || '';
+      return value.replace(/\/+$/, '');
+    }
+
     // ── Login ──────────────────────────────────────────────────
     function login() {
       const input = document.getElementById('apiKeyInput');
       const error = document.getElementById('loginError');
       const key = input.value.trim();
 
+      if (!getServerUrl()) {
+        error.style.display = 'block';
+        error.textContent = 'Enter your Haven server URL first';
+        return;
+      }
+
       if (!key.startsWith('vpan_')) {
         error.style.display = 'block';
         error.textContent = 'API key must start with "vpan_"';
         return;
       }
+      if (!getServerUrl()) {
+        error.style.display = 'block';
+        error.textContent = 'Enter your Haven server URL (e.g. http://192.168.1.10:1234)';
+        return;
+      }
 
       apiKey = key;
       error.style.display = 'none';
+      localStorage.setItem('haven_server_url', getServerUrl());
 
       // Verify API key
-      fetch('/api/vpan/me', {
+      fetch(`${getServerUrl()}/api/vpan/me`, {
         headers: { 'X-Haven-API-Key': apiKey }
       })
       .then(res => {
@@ -442,7 +474,7 @@
       assistantMsg.classList.add('streaming');
 
       try {
-        const response = await fetch('/v1/chat/completions', {
+        const response = await fetch(`${getServerUrl()}/v1/chat/completions`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

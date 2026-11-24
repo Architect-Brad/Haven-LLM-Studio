@@ -165,7 +165,7 @@ export default function LocalInferenceScreen() {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Local Chat</Text>
         <View style={styles.statusRow}>
-          <View style={[styles.statusDot, { backgroundColor: modelLoaded ? '#3fb950' : '#f85149' }]} />
+          <View style={[styles.statusDot, { backgroundColor: modelLoaded ? '#1B7A4B' : '#B3261E' }]} />
           <Text style={styles.statusText}>
             {modelLoaded ? `Loaded: ${currentModel?.split('/').pop()}` : 'No model'}
           </Text>
@@ -201,7 +201,7 @@ export default function LocalInferenceScreen() {
           value={input}
           onChangeText={setInput}
           placeholder="Type a message..."
-          placeholderTextColor="#484f58"
+          placeholderTextColor="#6B778B"
           multiline
           editable={!isGenerating}
         />
@@ -222,17 +222,17 @@ export default function LocalInferenceScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0d1117' },
+  container: { flex: 1, backgroundColor: '#D9DEE5' },
   header: {
     padding: 16,
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderBottomWidth: 1,
-    borderBottomColor: '#30363d',
+    borderBottomColor: '#AFBAC8',
   },
-  headerTitle: { fontSize: 18, fontWeight: '600', color: '#f0f6fc', marginBottom: 4 },
+  headerTitle: { fontSize: 18, fontWeight: '600', color: '#0E1117', marginBottom: 4 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
-  statusText: { fontSize: 12, color: '#8b949e' },
+  statusText: { fontSize: 12, color: '#4B586A' },
   thermalBadge: {
     fontSize: 11,
     padding: 2,
@@ -240,10 +240,10 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     fontWeight: '600',
   },
-  thermallight: { backgroundColor: 'rgba(210, 153, 34, 0.2)', color: '#d29922' },
-  thermalmoderate: { backgroundColor: 'rgba(248, 81, 73, 0.2)', color: '#f85149' },
-  thermalsevere: { backgroundColor: 'rgba(248, 81, 73, 0.3)', color: '#f85149' },
-  thermalcritical: { backgroundColor: 'rgba(248, 81, 73, 0.4)', color: '#f85149' },
+  thermallight: { backgroundColor: 'rgba(210, 153, 34, 0.2)', color: '#9A6B12' },
+  thermalmoderate: { backgroundColor: 'rgba(248, 81, 73, 0.2)', color: '#B3261E' },
+  thermalsevere: { backgroundColor: 'rgba(248, 81, 73, 0.3)', color: '#B3261E' },
+  thermalcritical: { backgroundColor: 'rgba(248, 81, 73, 0.4)', color: '#B3261E' },
   messagesList: { padding: 16 },
   messageBubble: {
     maxWidth: '85%',
@@ -252,49 +252,49 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   userBubble: {
-    backgroundColor: '#58a6ff',
+    backgroundColor: '#0E1117',
     alignSelf: 'flex-end',
     borderBottomRightRadius: 4,
   },
   assistantBubble: {
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
     alignSelf: 'flex-start',
     borderBottomLeftRadius: 4,
   },
   messageText: { fontSize: 15, lineHeight: 22 },
   userText: { color: '#fff' },
-  assistantText: { color: '#f0f6fc' },
-  speedText: { fontSize: 11, color: '#58a6ff', marginTop: 4 },
+  assistantText: { color: '#0E1117' },
+  speedText: { fontSize: 11, color: '#0E1117', marginTop: 4 },
   emptyContainer: { alignItems: 'center', marginTop: 64 },
-  emptyTitle: { fontSize: 20, fontWeight: '600', color: '#f0f6fc', marginBottom: 8 },
-  emptyText: { fontSize: 16, color: '#8b949e', textAlign: 'center' },
+  emptyTitle: { fontSize: 20, fontWeight: '600', color: '#0E1117', marginBottom: 8 },
+  emptyText: { fontSize: 16, color: '#4B586A', textAlign: 'center' },
   inputContainer: {
     flexDirection: 'row',
     padding: 12,
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderTopWidth: 1,
-    borderTopColor: '#30363d',
+    borderTopColor: '#AFBAC8',
     alignItems: 'flex-end',
   },
   input: {
     flex: 1,
     fontSize: 15,
-    color: '#f0f6fc',
-    backgroundColor: '#21262d',
+    color: '#0E1117',
+    backgroundColor: '#CED6E1',
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 10,
     maxHeight: 120,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
   sendButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#58a6ff',
+    backgroundColor: '#0E1117',
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 8,

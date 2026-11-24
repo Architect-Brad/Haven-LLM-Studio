@@ -42,6 +42,7 @@ export interface LocalModelInfo {
 class HavenLocalInference {
   private eventEmitter: any;
   private isNativeAvailable = false;
+  private callbackCounter = 0;
 
   constructor() {
     if (HavenNative) {
@@ -73,12 +74,7 @@ class HavenLocalInference {
 
   async infer(prompt: string, config: LocalInferenceConfig = {}): Promise<LocalInferenceResult> {
     if (!this.isNativeAvailable) {
-      return {
-        text: '[Mock - native not available]',
-        tokensGenerated: 0,
-        inferenceTimeMs: 0,
-        tokensPerSecond: 0,
-      };
+      throw new Error('Native inference is not available on this platform');
     }
     return HavenNative.infer(prompt, config);
   }
@@ -89,11 +85,10 @@ class HavenLocalInference {
     onToken: (token: string, isEnd: boolean) => void,
   ): Promise<void> {
     if (!this.isNativeAvailable) {
-      onToken('[Mock]', true);
-      return;
+      throw new Error('Native inference is not available on this platform');
     }
 
-    const callbackId = Date.now();
+    const callbackId = ++this.callbackCounter;
 
     // Register callback
     const subscription = this.eventEmitter.addListener(
@@ -108,7 +103,12 @@ class HavenLocalInference {
       },
     );
 
-    await HavenNative.inferStreaming(prompt, config, callbackId);
+    try {
+      await HavenNative.inferStreaming(prompt, config, callbackId);
+    } catch (error) {
+      subscription.remove();
+      throw error;
+    }
   }
 
   async stopStreaming(): Promise<void> {

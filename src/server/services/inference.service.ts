@@ -68,6 +68,15 @@ export class InferenceService extends EventEmitter {
   }
 
   /**
+   * Mark a model as loaded without re-loading it in the native layer.
+   * Used when another service already performed addon.loadModel().
+   */
+  setModelLoaded(modelPath: string): void {
+    this.modelLoaded = true;
+    this.currentModel = modelPath;
+  }
+
+  /**
    * Run completion (blocking)
    */
   async complete(prompt: string, options: InferenceOptions = {}): Promise<InferenceResult> {
@@ -78,32 +87,53 @@ export class InferenceService extends EventEmitter {
     const addon = getNativeAddon();
 
     if (addon) {
-      const nativeConfig = this.toNativeConfig(options);
-      const result = addon.infer(prompt, nativeConfig);
-
-      const lastError = addon.getLastError();
-      if (lastError) {
-        this.logger.warn({ nativeError: lastError }, 'Native warning');
+      // Use the asynchronous streaming entry point rather than the synchronous
+      // addon.infer(), which would block the Node event loop for the whole
+      // generation. Tokens are collected here instead of being forwarded.
+      if (this.isStreaming) {
+        throw new Error('Inference already in progress');
       }
+      this.isStreaming = true;
 
-      return {
-        text: result.text,
-        usage: {
-          prompt_tokens: prompt.split(/\s+/).length,
-          completion_tokens: result.tokensGenerated,
-          total_tokens: prompt.split(/\s+/).length + result.tokensGenerated,
-        },
-        stats: {
-          load_time_ms: 0,
-          inference_time_ms: result.inferenceTimeMs,
-          tokens_per_second: result.tokensPerSecond,
-        },
-      };
+      try {
+        const nativeConfig = this.toNativeConfig(options);
+        const startTime = Date.now();
+        let fullText = '';
+
+        await addon.inferStreaming(prompt, nativeConfig, (token: string, isEnd: boolean) => {
+          if (!isEnd) fullText += token;
+        });
+
+        const stats = addon.getStats();
+        const lastError = addon.getLastError();
+        if (lastError) {
+          this.logger.warn({ nativeError: lastError }, 'Native warning');
+        }
+
+        const text = this.applyStopSequences(fullText, options.stop);
+        const promptTokens = prompt.split(/\s+/).length;
+
+        return {
+          text,
+          usage: {
+            prompt_tokens: promptTokens,
+            completion_tokens: stats.tokensGenerated,
+            total_tokens: promptTokens + stats.tokensGenerated,
+          },
+          stats: {
+            load_time_ms: stats.loadTimeMs,
+            inference_time_ms: stats.inferenceTimeMs || Date.now() - startTime,
+            tokens_per_second: stats.tokensPerSecond,
+          },
+        };
+      } finally {
+        this.isStreaming = false;
+      }
     }
 
     // Mock fallback
     const startTime = Date.now();
-    const text = '[Mock response - native layer not available]';
+    const text = this.applyStopSequences('[Mock response - native layer not available]', options.stop);
 
     return {
       text,
@@ -215,6 +245,19 @@ export class InferenceService extends EventEmitter {
    */
   isNativeAvailable(): boolean {
     return isNativeAvailable();
+  }
+
+  /** Truncate generated text at the first occurrence of any stop sequence. */
+  private applyStopSequences(text: string, stop?: string[]): string {
+    if (!stop || stop.length === 0) return text;
+
+    let end = text.length;
+    for (const sequence of stop) {
+      if (!sequence) continue;
+      const index = text.indexOf(sequence);
+      if (index >= 0) end = Math.min(end, index);
+    }
+    return text.slice(0, end);
   }
 
   private toNativeConfig(options: InferenceOptions): NativeInferenceConfig {

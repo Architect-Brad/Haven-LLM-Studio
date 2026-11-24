@@ -57,11 +57,27 @@ export class ClusterService extends EventEmitter {
   private heartbeatTimer: NodeJS.Timeout | null = null;
   private systemMonitor_: SystemMonitor | null = null;
   private logger = createLogger('Cluster');
+  private localInfer: (
+    prompt: string,
+    config: Record<string, any>,
+    onChunk?: (chunk: string) => void,
+  ) => Promise<string>;
 
-  constructor(config: ClusterConfig, systemMonitor?: SystemMonitor) {
+  constructor(
+    config: ClusterConfig,
+    systemMonitor?: SystemMonitor,
+    localInfer?: (
+      prompt: string,
+      config: Record<string, any>,
+      onChunk?: (chunk: string) => void,
+    ) => Promise<string>,
+  ) {
     super();
     this.config = config;
     this.systemMonitor_ = systemMonitor || null;
+    this.localInfer = localInfer || (async () => {
+      throw new Error('No local inference handler configured');
+    });
   }
 
   // ── Lifecycle ─────────────────────────────────────────────────
@@ -110,6 +126,15 @@ export class ClusterService extends EventEmitter {
     });
 
     this.wss.on('connection', (ws, req) => {
+      if (
+        this.config.authToken &&
+        req.headers['x-haven-cluster-token'] !== this.config.authToken
+      ) {
+        this.logger.warn('Rejecting unauthenticated cluster connection');
+        ws.close(1008, 'Unauthorized');
+        return;
+      }
+
       const nodeId = req.headers['x-node-id'] as string;
 
       ws.on('message', (data) => {
@@ -244,6 +269,7 @@ export class ClusterService extends EventEmitter {
         'X-Node-Id': this.config.nodeId,
         'X-Node-Name': this.config.nodeName,
         'X-Node-Role': this.config.role,
+        ...(this.config.authToken ? { 'X-Haven-Cluster-Token': this.config.authToken } : {}),
       },
     });
 
@@ -318,15 +344,20 @@ export class ClusterService extends EventEmitter {
     ws: WebSocket,
     message: InferenceRequest,
   ): Promise<void> {
-    // This would call the local inference service
-    // For now, acknowledge receipt
+    let text: string;
+    try {
+      text = await this.localInfer(message.prompt, message.config || {});
+    } catch (error: any) {
+      text = `[Inference failed: ${error.message}]`;
+    }
+
     this.sendTo(ws, {
       type: 'inference_response',
       timestamp: Date.now(),
       sourceId: this.config.nodeId,
       targetId: message.sourceId,
       requestId: message.requestId,
-      text: '[Worker inference not yet connected to local engine]',
+      text,
       stats: {
         tokensPerSecond: 0,
         tokensGenerated: 0,
@@ -403,12 +434,15 @@ export class ClusterService extends EventEmitter {
     const targetNode = this.selectBestNode();
 
     if (!targetNode || targetNode.id === this.config.nodeId) {
-      // Run locally
+      // Run locally through the injected inference handler.
       task.assignedNode = this.config.nodeId;
       task.status = 'running';
-      // Would call local inference here
+      const text = task.stream && task.callbacks[0]
+        ? await this.localInfer(task.prompt, task.config, task.callbacks[0])
+        : await this.localInfer(task.prompt, task.config);
       task.status = 'completed';
-      return '[Local inference placeholder]';
+      task.result = text;
+      return text;
     }
 
     // Route to worker
@@ -454,12 +488,15 @@ export class ClusterService extends EventEmitter {
   }
 
   private async routeFromWorker(task: InferenceTask): Promise<string> {
-    // Worker runs locally
+    // Workers execute locally (and report results via the master when routed).
     task.assignedNode = this.config.nodeId;
     task.status = 'running';
-    // Would call local inference here
+    const text = task.stream && task.callbacks[0]
+      ? await this.localInfer(task.prompt, task.config, task.callbacks[0])
+      : await this.localInfer(task.prompt, task.config);
     task.status = 'completed';
-    return '[Local inference placeholder]';
+    task.result = text;
+    return text;
   }
 
   private handleInferenceResponse(message: InferenceResponse): void {
@@ -529,49 +566,43 @@ export class ClusterService extends EventEmitter {
   }
 
   private getNodeCapabilities(): any {
-    // Call the native optimization layer if available
-    const addon = getNativeAddon();
-
-    if (addon) {
-      try {
-        // Get hardware info from system monitor
-        const sysInfo = this.systemMonitor_?.getSystemInfo();
-
-        return {
-          gpus: [], // Would query native GPU detection
-          totalVramBytes: 0,
-          availableVramBytes: 0,
-          cpuCores: sysInfo?.cpu.cores || 0,
-          totalRamBytes: sysInfo?.memory.total || 0,
-          backends: ['cpu'],
-          maxContextSize: 4096,
-        };
-      } catch {
-        // Fallback
-      }
-    }
+    const sysInfo = this.systemMonitor_?.getSystemInfo();
+    const gpu = sysInfo?.gpu;
+    const totalVram = gpu?.vram_total || 0;
+    const usedVram = gpu?.vram_used || 0;
 
     return {
-      gpus: [],
-      totalVramBytes: 0,
-      availableVramBytes: 0,
-      cpuCores: os.cpus().length,
-      totalRamBytes: os.totalmem(),
-      backends: ['cpu'],
+      gpus: gpu
+        ? [{
+            model: gpu.model,
+            vendor: gpu.vendor,
+            vramTotalBytes: totalVram,
+            vramUsedBytes: usedVram,
+          }]
+        : [],
+      totalVramBytes: totalVram,
+      availableVramBytes: Math.max(0, totalVram - usedVram),
+      cpuCores: sysInfo?.cpu.cores || os.cpus().length,
+      totalRamBytes: sysInfo?.memory.total || os.totalmem(),
+      backends: gpu && gpu.vendor !== 'unknown' ? ['cpu', gpu.vendor] : ['cpu'],
       maxContextSize: 4096,
     };
   }
 
   private getNodeStats(): any {
+    const stats = this.systemMonitor_?.getStats();
+    const native = getNativeAddon();
+    const nativeStats = native ? native.getStats() : null;
+
     return {
-      cpuPercent: 0,
-      memoryPercent: 0,
-      memoryUsedMB: 0,
+      cpuPercent: stats?.cpu_percent ?? 0,
+      memoryPercent: stats?.memory_percent ?? 0,
+      memoryUsedMB: stats?.memory_used_mb ?? 0,
       gpuStats: [],
       inferenceStats: {
-        tokensPerSecond: 0,
-        tokensGenerated: 0,
-        inferenceTimeMs: 0,
+        tokensPerSecond: nativeStats?.tokensPerSecond ?? 0,
+        tokensGenerated: nativeStats?.tokensGenerated ?? 0,
+        inferenceTimeMs: nativeStats?.inferenceTimeMs ?? 0,
         active: false,
       },
       uptime: process.uptime(),

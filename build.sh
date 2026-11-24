@@ -49,7 +49,7 @@ fi
 
 # Parse arguments
 BUILD_TYPE="all"
-GPU_SUPPORT="cpu"
+CMAKE_ARGS=""
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -70,44 +70,44 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --cuda)
-            GPU_SUPPORT="cuda"
+            CMAKE_ARGS="$CMAKE_ARGS -DHAVEN_CUDA_SUPPORT=ON"
             shift
             ;;
         --metal)
-            GPU_SUPPORT="metal"
+            CMAKE_ARGS="$CMAKE_ARGS -DHAVEN_METAL_SUPPORT=ON"
             shift
             ;;
         --vulkan)
-            GPU_SUPPORT="vulkan"
+            CMAKE_ARGS="$CMAKE_ARGS -DHAVEN_VULKAN_SUPPORT=ON"
             shift
             ;;
         --rocm)
-            GPU_SUPPORT="rocm"
+            CMAKE_ARGS="$CMAKE_ARGS -DHAVEN_ROCM_SUPPORT=ON"
             shift
             ;;
         --avx512)
-            GPU_SUPPORT="avx512"
+            CMAKE_ARGS="$CMAKE_ARGS -DHAVEN_AVX512_SUPPORT=ON"
             shift
             ;;
         --avx2)
-            GPU_SUPPORT="avx2"
+            CMAKE_ARGS="$CMAKE_ARGS -DHAVEN_AVX2_SUPPORT=ON"
             shift
             ;;
         --arm)
-            GPU_SUPPORT="arm"
+            CMAKE_ARGS="$CMAKE_ARGS -DHAVEN_ARM_NEON_SUPPORT=ON"
             shift
             ;;
         --igpu)
-            GPU_SUPPORT="igpu"
+            CMAKE_ARGS="$CMAKE_ARGS -DHAVEN_IGPU_SUPPORT=ON"
             shift
             ;;
         --multi-gpu)
-            MULTI_GPU=true
+            CMAKE_ARGS="$CMAKE_ARGS -DHAVEN_MULTI_GPU=ON"
             shift
             ;;
         --clean)
             log_info "Cleaning build directories..."
-            rm -rf dist native/build release
+            rm -rf dist native/build native/build-cmake release
             log_info "Clean complete"
             exit 0
             ;;
@@ -130,6 +130,8 @@ while [[ $# -gt 0 ]]; do
             echo "  --multi-gpu Enable multi-GPU layer splitting"
             echo "  --clean     Clean build directories"
             echo "  --help      Show this help"
+            echo ""
+            echo "Backend flags can be combined (e.g. --arm --igpu)."
             exit 0
             ;;
         *)
@@ -139,57 +141,25 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Build native core
+# Build native core + N-API addon
 build_core() {
     log_info "Building native core..."
     
-    CMAKE_ARGS=""
-    case $GPU_SUPPORT in
-        cuda)
-            CMAKE_ARGS="-DHAVEN_CUDA_SUPPORT=ON"
-            log_info "Building with CUDA support"
-            ;;
-        metal)
-            CMAKE_ARGS="-DHAVEN_METAL_SUPPORT=ON"
-            log_info "Building with Metal support"
-            ;;
-        vulkan)
-            CMAKE_ARGS="-DHAVEN_VULKAN_SUPPORT=ON"
-            log_info "Building with Vulkan support"
-            ;;
-        rocm)
-            CMAKE_ARGS="-DHAVEN_ROCM_SUPPORT=ON"
-            log_info "Building with ROCm support"
-            ;;
-        avx512)
-            CMAKE_ARGS="-DHAVEN_AVX512_SUPPORT=ON"
-            log_info "Building with AVX512 support"
-            ;;
-        avx2)
-            CMAKE_ARGS="-DHAVEN_AVX2_SUPPORT=ON"
-            log_info "Building with AVX2 support"
-            ;;
-        arm)
-            CMAKE_ARGS="-DHAVEN_ARM_NEON_SUPPORT=ON"
-            log_info "Building with ARM NEON support"
-            ;;
-        igpu)
-            CMAKE_ARGS="-DHAVEN_IGPU_SUPPORT=ON"
-            log_info "Building with iGPU optimizations"
-            ;;
-    esac
-
-    if [ "$MULTI_GPU" = true ]; then
-        CMAKE_ARGS="$CMAKE_ARGS -DHAVEN_MULTI_GPU=ON"
-        log_info "Building with multi-GPU support"
-    fi
-    
     cd native
-    cmake -B build $CMAKE_ARGS
-    cmake --build build --config Release
+    cmake -B build-cmake $CMAKE_ARGS
+    cmake --build build-cmake --config Release
     cd ..
     
     log_info "Native core built successfully"
+
+    log_info "Building N-API addon (haven_core.node)..."
+    npm run build:native-addon
+    if [ -f "native/build/Release/haven_core.node" ]; then
+        log_info "N-API addon built successfully"
+    else
+        log_error "N-API addon build produced no native/build/Release/haven_core.node"
+        exit 1
+    fi
 }
 
 # Build server
@@ -202,26 +172,24 @@ build_server() {
 # Build desktop app
 build_app() {
     log_info "Building desktop app..."
-    npm run build:app
-    log_info "Desktop app built successfully"
-    
-    log_info "Packages available in release/"
-    ls -la release/
+    if npm run build:app; then
+        log_info "Desktop app built successfully"
+        if [ -d release ]; then
+            log_info "Packages available in release/"
+            ls -la release/
+        fi
+    else
+        log_warn "Desktop app packaging failed (electron-builder may be unavailable)."
+        log_warn "The UI was still built — run 'npm run app:desktop' to launch in dev mode."
+    fi
 }
 
 # Build mobile app
 build_mobile() {
-    log_info "Building mobile app..."
+    log_info "Preparing mobile app..."
     cd mobile
-    
-    if ! command -v expo &> /dev/null; then
-        log_warn "Expo CLI not found. Installing..."
-        npm install -g expo-cli
-    fi
-    
     npm install
-    log_info "Mobile app ready. Run 'cd mobile && npm run start' to start development server"
-    
+    log_info "Mobile app ready. Run 'cd mobile && npm start' to start the Expo development server"
     cd ..
 }
 

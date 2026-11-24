@@ -14,7 +14,10 @@ export interface VPANUser {
   id: string;
   name: string;
   role: 'admin' | 'member' | 'child';
-  apiKey: string;
+  /** SHA-256 hash persisted to disk. */
+  apiKeyHash: string;
+  /** Plaintext key, returned to the caller once and never persisted. */
+  apiKey?: string;
   createdAt: number;
   lastActive: number;
   limits: {
@@ -27,12 +30,13 @@ export interface VPANUser {
     totalRequests: number;
     totalTokens: number;
     lastRequestTime: number;
+    requestTimestamps?: number[];
   };
 }
 
 export interface VPANConfig {
   networkName: string;
-  adminApiKey: string;
+  adminApiKeyHash: string;
   users: VPANUser[];
   defaultLimits: {
     maxTokensPerRequest: number;
@@ -56,17 +60,32 @@ export class VPANUserService extends EventEmitter {
   private loadConfig(): VPANConfig {
     try {
       if (fs.existsSync(this.configPath)) {
-        const data = fs.readFileSync(this.configPath, 'utf-8');
-        return JSON.parse(data);
+        const data = JSON.parse(fs.readFileSync(this.configPath, 'utf-8')) as VPANConfig & {
+          adminApiKey?: string;
+        };
+
+        // Migrate older configs that stored plaintext keys, then drop them.
+        if (data.adminApiKey && !data.adminApiKeyHash) {
+          data.adminApiKeyHash = this.hashApiKey(data.adminApiKey);
+        }
+        delete data.adminApiKey;
+        for (const user of data.users || []) {
+          if (user.apiKey && !user.apiKeyHash) {
+            user.apiKeyHash = this.hashApiKey(user.apiKey);
+          }
+          delete user.apiKey;
+        }
+        return data;
       }
     } catch (err) {
       console.warn('[VPAN] Failed to load config, creating new:', err);
     }
 
     // Default config
+    const defaultAdminKey = this.generateApiKey();
     const defaultConfig: VPANConfig = {
       networkName: 'My Haven Network',
-      adminApiKey: this.generateApiKey(),
+      adminApiKeyHash: this.hashApiKey(defaultAdminKey),
       users: [],
       defaultLimits: {
         maxTokensPerRequest: 2048,
@@ -84,11 +103,20 @@ export class VPANUserService extends EventEmitter {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    fs.writeFileSync(this.configPath, JSON.stringify(config, null, 2));
+    // Never persist plaintext keys - only their hashes.
+    const safeConfig = {
+      ...config,
+      users: config.users.map(({ apiKey: _plaintext, ...user }) => user),
+    };
+    fs.writeFileSync(this.configPath, JSON.stringify(safeConfig, null, 2), { mode: 0o600 });
   }
 
   private generateApiKey(): string {
     return `vpan_${crypto.randomBytes(24).toString('hex')}`;
+  }
+
+  private hashApiKey(apiKey: string): string {
+    return crypto.createHash('sha256').update(apiKey).digest('hex');
   }
 
   // ── User CRUD ────────────────────────────────────────────────
@@ -102,6 +130,7 @@ export class VPANUserService extends EventEmitter {
       id: crypto.randomUUID(),
       name,
       role,
+      apiKeyHash: '',
       apiKey: this.generateApiKey(),
       createdAt: Date.now(),
       lastActive: Date.now(),
@@ -115,9 +144,11 @@ export class VPANUserService extends EventEmitter {
         totalRequests: 0,
         totalTokens: 0,
         lastRequestTime: 0,
+        requestTimestamps: [],
       },
     };
 
+    user.apiKeyHash = this.hashApiKey(user.apiKey!);
     this.config.users.push(user);
     this.saveConfig(this.config);
 
@@ -130,7 +161,8 @@ export class VPANUserService extends EventEmitter {
   }
 
   getUserByApiKey(apiKey: string): VPANUser | null {
-    return this.config.users.find(u => u.apiKey === apiKey) || null;
+    const hash = this.hashApiKey(apiKey);
+    return this.config.users.find(u => u.apiKeyHash === hash) || null;
   }
 
   updateUser(id: string, updates: Partial<VPANUser>): VPANUser | null {
@@ -170,7 +202,7 @@ export class VPANUserService extends EventEmitter {
     if (!user) return null;
 
     const newKey = this.generateApiKey();
-    user.apiKey = newKey;
+    user.apiKeyHash = this.hashApiKey(newKey);
     this.saveConfig(this.config);
 
     return newKey;
@@ -186,8 +218,9 @@ export class VPANUserService extends EventEmitter {
     const windowMs = 60 * 60 * 1000; // 1 hour
     const windowStart = now - windowMs;
 
-    // Count requests in current window
-    const requestsInWindow = user.stats.totalRequests; // Simplified - would need request log
+    // Count requests in the current rolling hour, not all-time usage.
+    const timestamps = user.stats.requestTimestamps ?? [];
+    const requestsInWindow = timestamps.filter((timestamp) => timestamp > windowStart).length;
 
     const remaining = Math.max(0, user.limits.maxRequestsPerHour - requestsInWindow);
     const resetTime = windowStart + windowMs;
@@ -203,9 +236,15 @@ export class VPANUserService extends EventEmitter {
     const user = this.getUserById(userId);
     if (!user) return;
 
+    const now = Date.now();
+    const windowStart = now - 60 * 60 * 1000;
+    const timestamps = (user.stats.requestTimestamps ?? []).filter((t) => t > windowStart);
+    timestamps.push(now);
+    user.stats.requestTimestamps = timestamps;
+
     user.stats.totalRequests++;
     user.stats.totalTokens += tokensUsed;
-    user.stats.lastRequestTime = Date.now();
+    user.stats.lastRequestTime = now;
     user.lastActive = Date.now();
 
     this.saveConfig(this.config);

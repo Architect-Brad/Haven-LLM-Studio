@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import http from 'http';
+import { writeFileSync, unlinkSync, existsSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 
 const PORT = 1234;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -12,9 +14,22 @@ async function fetchJson(path: string, init?: RequestInit): Promise<any> {
 }
 
 describe('Haven LLM Studio E2E', () => {
+  const modelPath = join(tmpdir(), 'haven-e2e-model.gguf');
+
   beforeAll(async () => {
     await waitForServer();
+    // Inference tests need a loaded model. Mock mode accepts any existing file.
+    writeFileSync(modelPath, 'haven e2e placeholder');
+    await fetchJson('/api/models/load', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model_path: modelPath }),
+    });
   }, 30000);
+
+  afterAll(() => {
+    if (existsSync(modelPath)) unlinkSync(modelPath);
+  });
 
   async function waitForServer(retries = 30): Promise<void> {
     for (let i = 0; i < retries; i++) {

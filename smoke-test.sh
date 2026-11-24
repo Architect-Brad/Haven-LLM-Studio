@@ -15,8 +15,10 @@ SERVER_URL="${HAVEN_SERVER_URL:-http://127.0.0.1:1234}"
 PASS=0
 FAIL=0
 
-pass() { echo -e "  \033[0;32m✓\033[0m $1"; ((PASS++)); }
-fail() { echo -e "  \033[0;31m✗\033[0m $1"; ((FAIL++)); }
+# Use assignment (not ((VAR++))) because post-increment returns 1 when the
+# counter is 0, which would abort this `set -e` script on the first result.
+pass() { echo -e "  \033[0;32m✓\033[0m $1"; PASS=$((PASS + 1)); }
+fail() { echo -e "  \033[0;31m✗\033[0m $1"; FAIL=$((FAIL + 1)); }
 
 # ── Test 1: Health Check ───────────────────────────────────────
 echo "▶ Health Check"

@@ -23,7 +23,7 @@ jobs:
 
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit
-      - run: npx eslint src/ --ext .ts,.tsx || true
+      - run: npx eslint src/ tests/ benchmarks/
 
   test:
     name: Unit Tests
@@ -49,28 +49,29 @@ jobs:
           submodules: recursive
 
       - name: Install build deps
-        run: sudo apt-get update && sudo apt-get install -y cmake build-essential
+        run: sudo apt-get update && sudo apt-get install -y cmake build-essential python3
 
       - name: Build core
         run: |
-          cmake -B native/build -DCMAKE_BUILD_TYPE=Release native/
-          cmake --build native/build --config Release -j$(nproc)
+          cmake -B native/build-cmake -DCMAKE_BUILD_TYPE=Release native/
+          cmake --build native/build-cmake --config Release -j$(nproc)
 
       - name: Build CLI
         run: |
-          cmake --build native/build --target haven-cli --config Release -j$(nproc)
+          cmake --build native/build-cmake --target haven-cli --config Release -j$(nproc)
 
       - name: Build N-API addon
         run: |
           npm ci --ignore-scripts
-          cd native && node-gyp rebuild 2>/dev/null || true
+          cd native && npx node-gyp rebuild
 
       - name: Upload native artifacts
         uses: actions/upload-artifact@v4
         with:
           name: native-build
           path: |
-            native/build/
+            native/build-cmake/
+            native/build/Release/
           retention-days: 3
 
   build-macos:
@@ -104,7 +105,10 @@ jobs:
         run: |
           node dist/server/index.js &
           SERVER_PID=$!
-          sleep 2
-          ./smoke-test.sh || true
-          npx vitest run --reporter=verbose --config vitest.e2e.config.ts 2>/dev/null || echo 'E2E tests skipped'
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:1234/health && break
+            sleep 1
+          done
+          ./smoke-test.sh
+          npx vitest run --reporter=verbose --config vitest.e2e.config.ts
           kill $SERVER_PID 2>/dev/null || true

@@ -28,10 +28,21 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
-    // Auto-connect if configured
-    if (activeServer) {
-      connect();
-    }
+    let mounted = true;
+
+    (async () => {
+      await useAppStore.getState().hydrate();
+      if (!mounted) return;
+
+      const state = useAppStore.getState();
+      if (state.autoConnect && state.activeServer) {
+        await state.connect();
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   async function handleRefresh() {
@@ -49,9 +60,9 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 
   function getStatusColor(status: string) {
     switch (status) {
-      case 'online': return '#3fb950';
-      case 'offline': return '#f85149';
-      default: return '#8b949e';
+      case 'online': return '#1B7A4B';
+      case 'offline': return '#B3261E';
+      default: return '#4B586A';
     }
   }
 
@@ -97,7 +108,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     <View style={styles.container}>
       {loading && !activeServer ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#58a6ff" />
+          <ActivityIndicator size="large" color="#0E1117" />
           <Text style={styles.loadingText}>Connecting...</Text>
         </View>
       ) : (
@@ -110,7 +121,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor="#58a6ff"
+              tintColor="#0E1117"
             />
           }
           ListEmptyComponent={
@@ -149,20 +160,20 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0d1117' },
+  container: { flex: 1, backgroundColor: '#D9DEE5' },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { color: '#8b949e', marginTop: 12, fontSize: 16 },
+  loadingText: { color: '#4B586A', marginTop: 12, fontSize: 16 },
   listContent: { padding: 16 },
   serverCard: {
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
   serverCardActive: {
-    borderColor: '#58a6ff',
+    borderColor: '#0E1117',
     backgroundColor: 'rgba(88, 166, 255, 0.05)',
   },
   serverHeader: {
@@ -171,12 +182,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  serverName: { fontSize: 18, fontWeight: '600', color: '#f0f6fc' },
+  serverName: { fontSize: 18, fontWeight: '600', color: '#0E1117' },
   statusDot: { width: 10, height: 10, borderRadius: 5 },
-  serverUrl: { fontSize: 14, color: '#8b949e', marginBottom: 4 },
+  serverUrl: { fontSize: 14, color: '#4B586A', marginBottom: 4 },
   statsRow: { flexDirection: 'row', gap: 6, marginTop: 4 },
-  statText: { fontSize: 12, color: '#58a6ff' },
-  serverModel: { fontSize: 13, color: '#58a6ff', marginTop: 4 },
+  statText: { fontSize: 12, color: '#0E1117' },
+  serverModel: { fontSize: 13, color: '#0E1117', marginTop: 4 },
   disconnectBtn: {
     marginTop: 12,
     padding: 8,
@@ -184,14 +195,14 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#f85149',
+    borderColor: '#B3261E',
   },
-  disconnectBtnText: { fontSize: 13, fontWeight: '600', color: '#f85149' },
+  disconnectBtnText: { fontSize: 13, fontWeight: '600', color: '#B3261E' },
   emptyContainer: { alignItems: 'center', marginTop: 64 },
-  emptyTitle: { fontSize: 20, fontWeight: '600', color: '#f0f6fc', marginBottom: 8 },
-  emptyText: { fontSize: 16, color: '#8b949e', marginBottom: 24 },
+  emptyTitle: { fontSize: 20, fontWeight: '600', color: '#0E1117', marginBottom: 8 },
+  emptyText: { fontSize: 16, color: '#4B586A', marginBottom: 24 },
   addButton: {
-    backgroundColor: '#58a6ff',
+    backgroundColor: '#0E1117',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
@@ -204,7 +215,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#58a6ff',
+    backgroundColor: '#0E1117',
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 4,
@@ -221,7 +232,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#3fb950',
+    backgroundColor: '#1B7A4B',
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 4,

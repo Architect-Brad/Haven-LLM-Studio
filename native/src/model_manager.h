@@ -31,6 +31,9 @@ public:
     
     // Delete model
     bool deleteModel(const std::string& model_path);
+
+    // Get last error message
+    const std::string& getLastError() const { return last_error_; }
     
     // Get models directory
     const std::string& getModelsDirectory() const { return models_dir_; }
@@ -40,6 +43,7 @@ public:
 
 private:
     std::string models_dir_;
+    std::string last_error_;
     std::vector<ModelInfo> cached_models_;
     
     void scanDirectory(const std::string& path);

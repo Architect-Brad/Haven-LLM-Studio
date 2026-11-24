@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(haven-llm-core VERSION 0.2.0 LANGUAGES CXX C)
+project(haven-llm-core VERSION 0.1.0 LANGUAGES CXX C)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,6 +16,7 @@ option(HAVEN_AVX2_SUPPORT "Enable AVX2 CPU instructions" OFF)
 option(HAVEN_ARM_NEON_SUPPORT "Enable ARM NEON instructions" OFF)
 option(HAVEN_IGPU_SUPPORT "Optimize for integrated GPUs" OFF)
 option(HAVEN_MULTI_GPU "Enable multi-GPU layer splitting" OFF)
+option(HAVEN_USE_LIBCURL "Enable HuggingFace downloads via libcurl" ON)
 
 # ── llama.cpp source ────────────────────────────────────────────
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/llama.cpp/CMakeLists.txt")
@@ -27,8 +28,8 @@ else()
     include(FetchContent)
     FetchContent_Declare(
         llama
-        GIT_REPOSITORY https://github.com/ggerganov/llama.cpp.git
-        GIT_TAG bmaster
+        GIT_REPOSITORY https://github.com/ggml-org/llama.cpp.git
+        GIT_TAG master
         GIT_SHALLOW TRUE
     )
     set(FETCHCONTENT_QUIET OFF)
@@ -48,6 +49,16 @@ if(HAVEN_AVX512_SUPPORT)
 endif()
 
 # ── Haven Core Library ───────────────────────────────────────────
+if(HAVEN_USE_LIBCURL)
+    find_package(CURL)
+    if(CURL_FOUND)
+        set(HAVEN_USE_LIBCURL_FOUND ON)
+        message(STATUS "libcurl found: ${CURL_LIBRARIES}")
+    else()
+        message(WARNING "libcurl not found — HuggingFace downloads disabled")
+    endif()
+endif()
+
 add_library(haven_core STATIC
     src/inference_engine.cpp
     src/model_manager.cpp
@@ -65,6 +76,11 @@ target_link_libraries(haven_core PUBLIC
     ggml
     llama
 )
+
+if(HAVEN_USE_LIBCURL_FOUND)
+    target_compile_definitions(haven_core PUBLIC HAVEN_USE_LIBCURL)
+    target_link_libraries(haven_core PUBLIC CURL::libcurl)
+endif()
 
 # ── Platform-specific optimizations ──────────────────────────────
 if(APPLE)

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ClusterNode } from '../../server/services/cluster-protocol.js';
+import type { ClusterNode } from '../types';
 
 interface ClusterPanelProps {
   nodes: ClusterNode[];

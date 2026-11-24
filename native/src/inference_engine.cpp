@@ -2,6 +2,7 @@
 #include "llama.h"
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <iostream>
 #include <sstream>
 
@@ -55,6 +56,42 @@ static std::string safeTokenToString(llama_context* ctx, llama_token token) {
     return "";
 }
 
+// ── Helper: single llama.cpp backend initialization ────────────
+static void ensureBackendInit() {
+    static const bool initialized = []() {
+        llama_backend_init();
+        return true;
+    }();
+    (void)initialized;
+}
+
+// ── Helper: build the sampler chain from config ────────────────
+static llama_sampler* buildSampler(llama_model* model, const InferenceConfig& config) {
+    llama_sampler* smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
+
+    const llama_vocab* vocab = llama_model_get_vocab(model);
+    const int32_t n_vocab = llama_vocab_n_tokens(vocab);
+    const llama_token eos = llama_vocab_eos(vocab);
+
+    if (config.repeat_penalty > 0.0f && config.repeat_penalty != 1.0f) {
+        llama_sampler_chain_add(smpl, llama_sampler_init_penalties(
+            n_vocab, eos, 64,
+            config.repeat_penalty,
+            0.0f,  // presence_penalty
+            0.0f,  // frequency_penalty
+            64     // penalty_last_n
+        ));
+    }
+
+    // Add samplers in order: top_k → top_p → temperature → distribution
+    llama_sampler_chain_add(smpl, llama_sampler_init_top_k(config.top_k, 1));
+    llama_sampler_chain_add(smpl, llama_sampler_init_top_p(config.top_p, 1));
+    llama_sampler_chain_add(smpl, llama_sampler_init_temp(config.temperature));
+    llama_sampler_chain_add(smpl, llama_sampler_init_dist(config.seed));
+
+    return smpl;
+}
+
 // ── InferenceEngine implementation ─────────────────────────────
 
 class LlamaCppEngine : public InferenceEngine {
@@ -72,8 +109,8 @@ public:
 
         auto start = std::chrono::high_resolution_clock::now();
 
-        // Initialize llama.cpp backend
-        llama_backend_init();
+        // Initialize llama.cpp backend (once per process)
+        ensureBackendInit();
 
         // Load model
         auto model_params = llama_model_default_params();
@@ -111,8 +148,10 @@ public:
         impl_->model_info.name = (pos != std::string::npos) ? model_path.substr(pos + 1) : model_path;
 
         impl_->model_info.type = "GGUF";
-        impl_->model_info.size_bytes = 0; // Would need filesystem query
-        impl_->model_info.n_params = llama_model_n_params(impl_->model);
+        std::error_code ec;
+        const auto file_size = std::filesystem::file_size(model_path, ec);
+        impl_->model_info.size_bytes = ec ? 0 : static_cast<size_t>(file_size);
+        impl_->model_info.n_params = static_cast<int32_t>(llama_model_n_params(impl_->model));
 
         // Get architecture string
         char arch_buf[256];
@@ -160,6 +199,9 @@ public:
 
         auto start = std::chrono::high_resolution_clock::now();
 
+        // Clear KV cache from any previous run
+        llama_kv_cache_clear(impl_->ctx);
+
         // Tokenize prompt
         std::vector<llama_token> tokens;
         tokens.resize(prompt.size() + 256); // Over-allocate
@@ -181,15 +223,7 @@ public:
         tokens.resize(static_cast<size_t>(n_tokens));
 
         // Initialize sampler chain
-        struct llama_sampler* smpl = llama_sampler_chain_init(
-            llama_sampler_chain_default_params()
-        );
-
-        // Add samplers in order: top_k → top_p → temperature → distribution
-        llama_sampler_chain_add(smpl, llama_sampler_init_top_k(config.top_k, 1));
-        llama_sampler_chain_add(smpl, llama_sampler_init_top_p(config.top_p, 1));
-        llama_sampler_chain_add(smpl, llama_sampler_init_temp(config.temperature));
-        llama_sampler_chain_add(smpl, llama_sampler_init_dist(42)); // RNG seed
+        llama_sampler* smpl = buildSampler(llama_get_model(impl_->ctx), config);
 
         // Decode prompt (prefill)
         llama_batch batch = llama_batch_get_one(tokens.data(), n_tokens);
@@ -210,7 +244,7 @@ public:
             llama_token new_token = llama_sampler_sample(smpl, impl_->ctx, -1);
 
             // Check for end of generation
-            if (llama_vocab_is_eog(llama_get_model(impl_->ctx), new_token)) {
+            if (llama_vocab_is_eog(llama_model_get_vocab(llama_get_model(impl_->ctx)), new_token)) {
                 break;
             }
 
@@ -257,6 +291,9 @@ public:
 
         auto start = std::chrono::high_resolution_clock::now();
 
+        // Clear KV cache from any previous run
+        llama_kv_cache_clear(impl_->ctx);
+
         // Tokenize prompt
         std::vector<llama_token> tokens;
         tokens.resize(prompt.size() + 256);
@@ -277,13 +314,7 @@ public:
         tokens.resize(static_cast<size_t>(n_tokens));
 
         // Sampler setup
-        struct llama_sampler* smpl = llama_sampler_chain_init(
-            llama_sampler_chain_default_params()
-        );
-        llama_sampler_chain_add(smpl, llama_sampler_init_top_k(config.top_k, 1));
-        llama_sampler_chain_add(smpl, llama_sampler_init_top_p(config.top_p, 1));
-        llama_sampler_chain_add(smpl, llama_sampler_init_temp(config.temperature));
-        llama_sampler_chain_add(smpl, llama_sampler_init_dist(42));
+        llama_sampler* smpl = buildSampler(llama_get_model(impl_->ctx), config);
 
         // Decode prompt
         llama_batch batch = llama_batch_get_one(tokens.data(), n_tokens);
@@ -300,7 +331,7 @@ public:
         while (n_generated < config.max_tokens) {
             llama_token new_token = llama_sampler_sample(smpl, impl_->ctx, -1);
 
-            if (llama_vocab_is_eog(llama_get_model(impl_->ctx), new_token)) {
+            if (llama_vocab_is_eog(llama_model_get_vocab(llama_get_model(impl_->ctx)), new_token)) {
                 break;
             }
 
@@ -324,8 +355,11 @@ public:
         llama_sampler_free(smpl);
 
         auto end = std::chrono::high_resolution_clock::now();
-        impl_->stats.inference_time_ms = std::chrono::duration<double, std::milli>(end - start).count();
+        double inference_time = std::chrono::duration<double, std::milli>(end - start).count();
+        impl_->stats.inference_time_ms = inference_time;
         impl_->stats.tokens_generated = n_generated;
+        impl_->stats.tokens_per_second = n_generated > 0 ?
+            n_generated / (inference_time / 1000.0) : 0;
 
         callback("", true);
     }
@@ -338,6 +372,9 @@ public:
         }
 
         auto start = std::chrono::high_resolution_clock::now();
+
+        // Clear KV cache from any previous run
+        llama_kv_cache_clear(impl_->ctx);
 
         // Tokenize input
         std::vector<llama_token> tokens;

@@ -36,9 +36,9 @@ TEST_CASE("scanForModels does not crash with invalid path") {
     REQUIRE(models.empty());
 }
 
-TEST_CASE("downloadFromHuggingFace returns false (not implemented)") {
+TEST_CASE("downloadFromHuggingFace fails gracefully for invalid repo") {
     ModelManager mgr("/tmp/haven-test");
-    bool result = mgr.downloadFromHuggingFace("test/repo", "model.gguf");
+    bool result = mgr.downloadFromHuggingFace("definitely-not-a-real-repo-xyz", "model.gguf");
     REQUIRE_FALSE(result);
 }
 

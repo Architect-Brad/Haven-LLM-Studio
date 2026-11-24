@@ -244,20 +244,48 @@ export class Haven extends EventEmitter<HavenEvents> {
 
     this.isStreaming = true;
 
+    // Bridge the callback-based native API into an async generator. Tokens
+    // arrive on a native thread, so buffer them and wake the consumer.
+    const tokens: string[] = [];
+    let finished = false;
+    let failure: unknown = null;
+    let wake: (() => void) | null = null;
+    const notify = () => {
+      const resolver = wake;
+      wake = null;
+      resolver?.();
+    };
+
     try {
       const mergedConfig = { ...this.config, ...config };
       const nativeConfig = this.toNativeConfig(mergedConfig);
 
-      await new Promise<void>((resolve, reject) => {
-        this.addon!.inferStreaming(prompt, nativeConfig, (token: string, isEnd: boolean) => {
-          if (isEnd) {
-            resolve();
-          } else {
-            this.emit('token', token);
-          }
-        }).catch(reject);
+      const streamPromise = this.addon.inferStreaming(prompt, nativeConfig, (token: string, isEnd: boolean) => {
+        if (isEnd) {
+          finished = true;
+        } else {
+          this.emit('token', token);
+          tokens.push(token);
+        }
+        notify();
+      }).catch((error: any) => {
+        failure = error;
+        notify();
       });
 
+      while (!finished && !failure) {
+        while (tokens.length > 0) {
+          yield tokens.shift()!;
+        }
+        if (finished || failure) break;
+        await new Promise<void>((resolve) => { wake = resolve; });
+      }
+      while (tokens.length > 0) {
+        yield tokens.shift()!;
+      }
+
+      if (failure) throw failure;
+      await streamPromise;
       this.emit('stream:end');
     } catch (error: any) {
       this.emit('error', new HavenError(

@@ -10,6 +10,8 @@ import {
   Alert,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { secureStorage } from '../services/secure-storage';
+import { useAppStore } from '../store/app-store';
 
 type RootStackParamList = {
   Home: undefined;
@@ -49,48 +51,131 @@ interface ClusterSettings {
   authToken: string;
 }
 
+const SERVER_KEY = 'haven.settings.server';
+const INFERENCE_KEY = 'haven.settings.inference';
+const CLUSTER_KEY = 'haven.settings.cluster';
+
+const DEFAULT_SERVER: ServerConfig = {
+  name: '',
+  url: 'http://192.168.1.100:1234',
+};
+
+const DEFAULT_INFERENCE: InferenceSettings = {
+  temperature: '0.8',
+  topK: '40',
+  topP: '0.9',
+  maxTokens: '256',
+  repeatPenalty: '1.1',
+  gpuLayers: '0',
+  autoConnect: true,
+  darkMode: true,
+};
+
+const DEFAULT_CLUSTER: ClusterSettings = {
+  enabled: false,
+  role: 'master',
+  masterUrl: 'ws://192.168.1.100:1235',
+  nodeId: '',
+  nodeName: '',
+  port: '1235',
+  maxWorkers: '10',
+  authToken: '',
+};
+
+function parseSaved<T>(raw: string | null, defaults: T): T {
+  if (!raw) return { ...defaults };
+  try {
+    return { ...defaults, ...JSON.parse(raw) };
+  } catch {
+    return { ...defaults };
+  }
+}
+
 export default function SettingsScreen({ navigation }: SettingsScreenProps) {
-  const [serverConfig, setServerConfig] = useState<ServerConfig>({
-    name: '',
-    url: 'http://192.168.1.100:1234',
-  });
-
-  const [inference, setInference] = useState<InferenceSettings>({
-    temperature: '0.8',
-    topK: '40',
-    topP: '0.9',
-    maxTokens: '256',
-    repeatPenalty: '1.1',
-    gpuLayers: '0',
-    autoConnect: true,
-    darkMode: true,
-  });
-
-  const [cluster, setCluster] = useState<ClusterSettings>({
-    enabled: false,
-    role: 'master',
-    masterUrl: 'ws://192.168.1.100:1235',
-    nodeId: '',
-    nodeName: '',
-    port: '1235',
-    maxWorkers: '10',
-    authToken: '',
-  });
+  const [serverConfig, setServerConfig] = useState<ServerConfig>({ ...DEFAULT_SERVER });
+  const [inference, setInference] = useState<InferenceSettings>({ ...DEFAULT_INFERENCE });
+  const [cluster, setCluster] = useState<ClusterSettings>({ ...DEFAULT_CLUSTER });
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    // TODO: Load saved settings from secure storage
+    let mounted = true;
+
+    (async () => {
+      try {
+        const [savedServer, savedInference, savedCluster] = await Promise.all([
+          secureStorage.getItem(SERVER_KEY),
+          secureStorage.getItem(INFERENCE_KEY),
+          secureStorage.getItem(CLUSTER_KEY),
+        ]);
+        if (!mounted) return;
+
+        const server = parseSaved<ServerConfig>(savedServer, DEFAULT_SERVER);
+        const inferenceSettings = parseSaved<InferenceSettings>(savedInference, DEFAULT_INFERENCE);
+        setServerConfig(server);
+        setInference(inferenceSettings);
+        setCluster(parseSaved<ClusterSettings>(savedCluster, DEFAULT_CLUSTER));
+        useAppStore.getState().updateSettings({ autoConnect: inferenceSettings.autoConnect });
+      } catch (error: any) {
+        Alert.alert('Settings', `Could not load saved settings: ${error.message}`);
+      } finally {
+        if (mounted) setLoaded(true);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
+  // Persist every settings change once the saved values have been loaded.
+  useEffect(() => {
+    if (!loaded) return;
+    useAppStore.getState().updateSettings({ autoConnect: inference.autoConnect });
+    Promise.all([
+      secureStorage.setItem(SERVER_KEY, JSON.stringify(serverConfig)),
+      secureStorage.setItem(INFERENCE_KEY, JSON.stringify(inference)),
+      secureStorage.setItem(CLUSTER_KEY, JSON.stringify(cluster)),
+    ]).catch((error: any) => {
+      Alert.alert('Settings', `Could not save settings: ${error.message}`);
+    });
+  }, [loaded, serverConfig, inference, cluster]);
+
   async function handleSaveServer() {
-    if (!serverConfig.url) {
+    const url = serverConfig.url.trim().replace(/\/$/, '');
+    if (!url) {
       Alert.alert('Error', 'Server URL is required');
       return;
     }
 
-    // TODO: Save to secure storage
+    setServerConfig(prev => ({ ...prev, url }));
+
+    const state = useAppStore.getState();
+    let server = state.servers.find(entry => entry.url === url) ?? null;
+    if (!server) {
+      state.addServer(serverConfig.name || 'Haven Server', url);
+      server = useAppStore.getState().servers.find(entry => entry.url === url) ?? null;
+    }
+    if (server) {
+      useAppStore.getState().setActiveServer(server);
+      void useAppStore.getState().connect();
+    }
+
     Alert.alert('Success', 'Server configuration saved', [
       { text: 'OK', onPress: () => navigation.goBack() },
     ]);
+  }
+
+  async function handleClearData() {
+    try {
+      await secureStorage.clear();
+      await useAppStore.getState().clearData();
+      setServerConfig({ ...DEFAULT_SERVER });
+      setInference({ ...DEFAULT_INFERENCE });
+      setCluster({ ...DEFAULT_CLUSTER });
+      Alert.alert('Cleared', 'All saved settings and server configurations have been removed');
+    } catch (error: any) {
+      Alert.alert('Could Not Clear Data', error.message);
+    }
   }
 
   async function handleTestConnection() {
@@ -131,7 +216,7 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
               value={serverConfig.name}
               onChangeText={(text) => setServerConfig(prev => ({ ...prev, name: text }))}
               placeholder="My Haven Server"
-              placeholderTextColor="#484f58"
+              placeholderTextColor="#6B778B"
             />
           </View>
 
@@ -142,7 +227,7 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
               value={serverConfig.url}
               onChangeText={(text) => setServerConfig(prev => ({ ...prev, url: text }))}
               placeholder="http://192.168.1.100:1234"
-              placeholderTextColor="#484f58"
+              placeholderTextColor="#6B778B"
               keyboardType="url"
               autoCapitalize="none"
               autoCorrect={false}
@@ -252,8 +337,8 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
           <Switch
             value={cluster.enabled}
             onValueChange={(v) => setCluster(prev => ({ ...prev, enabled: v }))}
-            trackColor={{ false: '#30363d', true: '#58a6ff' }}
-            thumbColor="#f0f6fc"
+            trackColor={{ false: '#AFBAC8', true: '#0E1117' }}
+            thumbColor="#0E1117"
           />
         </View>
 
@@ -289,7 +374,7 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
                   value={cluster.masterUrl}
                   onChangeText={(text) => setCluster(prev => ({ ...prev, masterUrl: text }))}
                   placeholder="ws://192.168.1.100:1235"
-                  placeholderTextColor="#484f58"
+                  placeholderTextColor="#6B778B"
                   keyboardType="url"
                   autoCapitalize="none"
                 />
@@ -303,7 +388,7 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
                 value={cluster.nodeName}
                 onChangeText={(text) => setCluster(prev => ({ ...prev, nodeName: text }))}
                 placeholder="Haven Node 1"
-                placeholderTextColor="#484f58"
+                placeholderTextColor="#6B778B"
               />
             </View>
 
@@ -335,7 +420,7 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
                 value={cluster.authToken}
                 onChangeText={(text) => setCluster(prev => ({ ...prev, authToken: text }))}
                 placeholder="your-haven-cluster-token"
-                placeholderTextColor="#484f58"
+                placeholderTextColor="#6B778B"
                 secureTextEntry
               />
             </View>
@@ -358,8 +443,7 @@ export default function SettingsScreen({ navigation }: SettingsScreenProps) {
                   text: 'Clear',
                   style: 'destructive',
                   onPress: () => {
-                    // TODO: Clear all data
-                    Alert.alert('Cleared', 'All data has been removed');
+                    void handleClearData();
                   },
                 },
               ],
@@ -413,8 +497,8 @@ function SwitchRow({
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: '#30363d', true: '#58a6ff' }}
-        thumbColor="#f0f6fc"
+        trackColor={{ false: '#AFBAC8', true: '#0E1117' }}
+        thumbColor="#0E1117"
       />
     </View>
   );
@@ -427,7 +511,7 @@ function Divider() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0d1117',
+    backgroundColor: '#D9DEE5',
   },
   content: {
     padding: 16,
@@ -438,7 +522,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#f0f6fc',
+    color: '#0E1117',
     marginBottom: 12,
   },
   sectionHeader: {
@@ -448,27 +532,27 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   card: {
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
   inputGroup: {
     padding: 16,
   },
   label: {
     fontSize: 13,
-    color: '#8b949e',
+    color: '#4B586A',
     marginBottom: 8,
   },
   input: {
     fontSize: 15,
-    color: '#f0f6fc',
-    backgroundColor: '#21262d',
+    color: '#0E1117',
+    backgroundColor: '#CED6E1',
     borderRadius: 8,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
   buttonRow: {
     flexDirection: 'row',
@@ -482,7 +566,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   primaryButton: {
-    backgroundColor: '#58a6ff',
+    backgroundColor: '#0E1117',
   },
   primaryButtonText: {
     fontSize: 15,
@@ -490,14 +574,14 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   secondaryButton: {
-    backgroundColor: '#21262d',
+    backgroundColor: '#CED6E1',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
   secondaryButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#f0f6fc',
+    color: '#0E1117',
   },
   settingRow: {
     flexDirection: 'row',
@@ -507,11 +591,11 @@ const styles = StyleSheet.create({
   },
   settingLabel: {
     fontSize: 14,
-    color: '#f0f6fc',
+    color: '#0E1117',
   },
   settingInput: {
     fontSize: 14,
-    color: '#58a6ff',
+    color: '#0E1117',
     width: 80,
     textAlign: 'right',
   },
@@ -523,38 +607,38 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: '#30363d',
+    backgroundColor: '#AFBAC8',
   },
   actionCard: {
-    backgroundColor: '#161b22',
+    backgroundColor: '#E7ECF2',
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
     marginBottom: 8,
   },
   actionCardTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#f0f6fc',
+    color: '#0E1117',
     marginBottom: 4,
   },
   actionCardDesc: {
     fontSize: 13,
-    color: '#8b949e',
+    color: '#4B586A',
   },
   dangerCard: {
     backgroundColor: 'rgba(248, 81, 73, 0.1)',
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#f85149',
+    borderColor: '#B3261E',
     alignItems: 'center',
   },
   dangerText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#f85149',
+    color: '#B3261E',
   },
   roleButtons: {
     flexDirection: 'row',
@@ -565,21 +649,21 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
-    backgroundColor: '#21262d',
+    backgroundColor: '#CED6E1',
     borderWidth: 1,
-    borderColor: '#30363d',
+    borderColor: '#AFBAC8',
   },
   roleBtnActive: {
     backgroundColor: 'rgba(88, 166, 255, 0.2)',
-    borderColor: '#58a6ff',
+    borderColor: '#0E1117',
   },
   roleBtnText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#8b949e',
+    color: '#4B586A',
   },
   roleBtnTextActive: {
-    color: '#58a6ff',
+    color: '#0E1117',
   },
   row: {
     flexDirection: 'row',

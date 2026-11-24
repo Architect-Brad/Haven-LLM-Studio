@@ -6,8 +6,8 @@ import android.util.Log;
  * Native bridge for Haven LLM Studio Android app.
  * Provides inference capabilities via the native C++ library.
  *
- * In production, this loads the native .so library via JNI.
- * Currently stubbed for build completeness.
+ * Legacy stub. The active React Native bridge is
+ * com.havenllm.mobile.HavenNativeModule (HavenNativeModule.kt).
  */
 public class NativeBridge {
 
@@ -16,7 +16,7 @@ public class NativeBridge {
 
     static {
         try {
-            System.loadLibrary("haven_core");
+            System.loadLibrary("haven_inference");
             libraryLoaded = true;
             Log.i(TAG, "Native library loaded successfully");
         } catch (UnsatisfiedLinkError e) {

@@ -3,7 +3,6 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-package-lock.json
 yarn.lock
 
 # Build output
@@ -19,6 +18,7 @@ release/
 
 # Native build
 native/build/
+native/build-cmake/
 native/prebuilds/
 third_party/
 
