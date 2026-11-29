@@ -1,6 +1,6 @@
 # Haven LLM Studio
 
-> **Your local AI inference powerhouse.** Run, host, and serve LLMs with state-of-the-art performance.
+> **Local AI inference infrastructure.** Run, host, and serve LLMs on your own hardware through an OpenAI-compatible API.
 
 ## Vision
 
@@ -127,14 +127,13 @@ HAVEN_HOST=0.0.0.0 npm run server
 # On iOS: Open Safari and navigate to http://<server-ip>:1234
 ```
 
-### Option 2: MLX Swift (Native On-Device)
-Apple's MLX framework enables native on-device inference on iOS:
-- **Performance**: 22-37 t/s on iPhone 16 Pro (Qwen 1.5B Q4)
-- **Framework**: MLX Swift with Metal GPU acceleration
-- **Model Format**: MLX safetensors (conversion from GGUF required)
-- **Battery**: ~10% drain per 200 inferences
-
-Native MLX Swift support for Haven is in development. Follow our [GitHub](https://github.com/Architect-Brad/Haven-LLM-Studio) for updates.
+### Option 2: MLX Swift (Native On-Device) — not yet shipped
+Apple's MLX framework makes native on-device inference on iOS possible, but
+**Haven does not currently ship an MLX Swift client**. The approach under
+consideration uses MLX Swift with Metal, MLX safetensors converted from GGUF,
+and on-device model loading. No performance or battery figures are claimed for
+Haven here. Follow our [GitHub](https://github.com/Architect-Brad/Haven-LLM-Studio)
+for updates.
 
 ### Desktop (Linux/macOS/Windows)
 No special requirements beyond the standard prerequisites listed below.

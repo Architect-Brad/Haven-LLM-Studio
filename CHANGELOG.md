@@ -34,6 +34,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desktop UI fully functional with fetch + WebSocket integration
 - Build system updated with Vite for React UI
 
+## [0.2.0] - 2026-11-29
+
+### Added
+- Real GGUF metadata parsing, surfaced through the model manager and API
+- Jinja-subset chat templates derived from GGUF metadata
+- Cancellable, atomic HuggingFace downloads with SSE progress reporting
+- MCP stdio tool calling with an OpenAI-style function calling loop
+- Cluster routing for distributing inference across nodes
+- Platinum Mist brand theme for the desktop UI
+
+### Fixed
+- Deployment fixes for packaged and containerized installs
+
+### Security
+- VPAN hardening
+- Security fixes across the server and desktop app
+
 ## [0.1.0] - 2026-01-01
 
 ### Added

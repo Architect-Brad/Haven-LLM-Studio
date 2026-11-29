@@ -135,7 +135,7 @@ export class HavenServer {
     this.app.get('/api/info', (req: Request, res: Response) => {
       res.json({
         name: 'Haven LLM Studio',
-        version: '0.1.0',
+        version: '0.2.0',
         native: isNativeAvailable(),
         modelLoaded: this.modelService.getLoadedModel() !== null,
       });
