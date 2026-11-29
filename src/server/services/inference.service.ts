@@ -76,6 +76,12 @@ export class InferenceService extends EventEmitter {
     this.currentModel = modelPath;
   }
 
+  /** Mark the model unloaded when ModelService performed addon.unloadModel(). */
+  setModelUnloaded(): void {
+    this.modelLoaded = false;
+    this.currentModel = null;
+  }
+
   /**
    * Run completion (blocking)
    */

@@ -17,6 +17,9 @@ import { VPANRequestQueue } from './services/vpan-queue.js';
 import { isNativeAvailable, getLoadError, getNativeAddon } from './services/native-loader.js';
 import { setupSwagger } from './utils/swagger.js';
 import { loadConfig } from './utils/config.js';
+import { renderChatTemplate } from './utils/chat-template.js';
+import { ToolService } from './services/tool.service.js';
+import { parseToolCalls, buildToolInstructions } from './utils/tool-calls.js';
 
 // Load .env / config.json before reading any HAVEN_* settings.
 loadConfig();
@@ -35,6 +38,7 @@ export class HavenServer {
   private security: ReturnType<typeof createSecurityMiddleware>;
   private httpServer: any;
   private wss!: WebSocketServer;
+  private toolService = new ToolService();
 
   constructor() {
     this.app = express();
@@ -155,6 +159,24 @@ export class HavenServer {
       res.json(stats);
     });
 
+    // Available function-calling tools (built-in + MCP servers)
+    this.app.get('/api/tools', async (_req: Request, res: Response) => {
+      try {
+        res.json({ data: await this.toolService.refreshTools() });
+      } catch (error: any) {
+        res.status(500).json({ error: error.message });
+      }
+    });
+
+    this.app.post('/api/tools/:name/call', async (req: Request, res: Response) => {
+      try {
+        const result = await this.toolService.callTool(req.params.name, req.body?.arguments || {});
+        res.json({ result });
+      } catch (error: any) {
+        res.status(500).json({ error: error.message });
+      }
+    });
+
     // Models endpoints
     this.app.get('/api/models', async (req: Request, res: Response) => {
       try {
@@ -190,8 +212,9 @@ export class HavenServer {
 
     this.app.post('/api/models/unload', async (req: Request, res: Response) => {
       try {
-        await this.inferenceService.unload();
+        // ModelService owns native model state; avoid a second addon.unloadModel().
         await this.modelService.unloadModel();
+        this.inferenceService.setModelUnloaded();
         res.json({ success: true });
       } catch (error: any) {
         res.status(500).json({ error: error.message });
@@ -199,6 +222,7 @@ export class HavenServer {
     });
 
     // Download a GGUF file from HuggingFace into the models directory.
+    // SSE when the client asks for text/event-stream; JSON otherwise.
     this.app.post('/api/models/download', async (req: Request, res: Response) => {
       try {
         const repoId = req.body.repo_id || req.body.repoId;
@@ -208,11 +232,76 @@ export class HavenServer {
           return res.status(400).json({ error: 'repo_id and filename are required' });
         }
 
-        const path = await this.modelService.downloadFromHuggingFace(repoId, filename);
-        res.json({ success: true, path, filename });
+        const task = this.modelService.startDownload(repoId, filename);
+
+        if (!req.accepts('text/event-stream')) {
+          const result = await this.modelService.waitForDownload(task.id);
+          return res.json({
+            success: result.status === 'completed',
+            path: result.destination,
+            filename: result.filename,
+            id: result.id,
+          });
+        }
+
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Connection', 'keep-alive');
+
+        const send = (payload: unknown) => res.write(`data: ${JSON.stringify(payload)}\n\n`);
+        send({ status: 'started', id: task.id, message: `Downloading ${filename}` });
+
+        const onProgress = (update: any) => {
+          if (update.id !== task.id) return;
+          if (update.progress) {
+            send({
+              status: update.status,
+              id: update.id,
+              percent: update.progress.percent,
+              message: `${update.progress.speedMbps} MB/s`,
+            });
+          }
+        };
+        const onDone = (update: any) => {
+          if (update.id !== task.id) return;
+          if (update.status === 'completed') {
+            send({ status: 'completed', id: update.id, percent: 100, path: update.destination });
+          } else {
+            send({ status: 'failed', id: update.id, error: update.error || update.status });
+          }
+          cleanup();
+          res.end();
+        };
+        const cleanup = () => {
+          this.modelService.off('download:progress', onProgress);
+          this.modelService.off('download:complete', onDone);
+          this.modelService.off('download:error', onDone);
+        };
+
+        this.modelService.on('download:progress', onProgress);
+        this.modelService.on('download:complete', onDone);
+        this.modelService.on('download:error', onDone);
+        req.on('close', cleanup);
       } catch (error: any) {
-        res.status(500).json({ error: error.message });
+        if (!res.headersSent) res.status(500).json({ error: error.message });
+        else res.end();
       }
+    });
+
+    this.app.get('/api/models/downloads', (_req: Request, res: Response) => {
+      res.json({ data: this.modelService.listDownloads() });
+    });
+
+    this.app.get('/api/models/downloads/:id', (req: Request, res: Response) => {
+      const task = this.modelService.getDownload(req.params.id);
+      if (!task) return res.status(404).json({ error: 'Download not found' });
+      res.json(task);
+    });
+
+    this.app.delete('/api/models/downloads/:id', (req: Request, res: Response) => {
+      const cancelled = this.modelService.cancelDownload(req.params.id);
+      if (!cancelled) return res.status(404).json({ error: 'Active download not found' });
+      res.json({ success: true });
     });
 
     this.app.delete('/api/models/:name', async (req: Request, res: Response) => {
@@ -274,10 +363,37 @@ export class HavenServer {
 
     this.app.post('/v1/chat/completions', async (req: Request, res: Response) => {
       try {
-        const { messages, model, stream, ...options } = req.body;
+        const { messages, model, stream, tools, tool_choice: _toolChoice, ...options } = req.body;
 
         if (!messages || !Array.isArray(messages)) {
           return res.status(400).json({ error: 'messages array is required' });
+        }
+
+        // Function calling: run a tool loop when the caller supplies tool
+        // definitions. Tool execution happens server-side against the local
+        // registry and any configured MCP servers.
+        if (Array.isArray(tools) && tools.length > 0) {
+          const outcome = await this.runToolLoop(messages, model, options, tools);
+          const message: any = { role: 'assistant', content: outcome.text };
+          if (outcome.toolCalls.length > 0) message.tool_calls = outcome.toolCalls;
+
+          if (stream) {
+            this.sendSSEText(req, res, outcome.text, model);
+          } else {
+            res.json({
+              id: `haven-${Date.now()}`,
+              object: 'chat.completion',
+              created: Math.floor(Date.now() / 1000),
+              model: model || 'default',
+              choices: [{
+                index: 0,
+                message,
+                finish_reason: outcome.toolCalls.length > 0 ? 'tool_calls' : 'stop',
+              }],
+              usage: outcome.usage,
+            });
+          }
+          return;
         }
 
         // Convert chat messages to prompt
@@ -363,6 +479,38 @@ export class HavenServer {
         res.status(500).json({ error: error.message });
       }
     });
+  }
+
+  /** Send already-generated text as an SSE chat-chunk stream. */
+  private sendSSEText(req: Request, res: Response, text: string, model?: string): void {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+
+    const onClose = () => { /* connection gone; res.write will no-op */ };
+    res.on('close', onClose);
+
+    const chunks = text.match(/[\s\S]{1,24}/g) || [];
+    for (const chunk of chunks) {
+      res.write(`data: ${JSON.stringify({
+        id: `haven-${Date.now()}`,
+        object: 'chat.completion.chunk',
+        created: Math.floor(Date.now() / 1000),
+        model: model || 'default',
+        choices: [{ index: 0, delta: { role: 'assistant', content: chunk }, finish_reason: null }],
+      })}\n\n`);
+    }
+    res.write(`data: ${JSON.stringify({
+      id: `haven-${Date.now()}`,
+      object: 'chat.completion.chunk',
+      created: Math.floor(Date.now() / 1000),
+      model: model || 'default',
+      choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+    })}\n\n`);
+    res.write('data: [DONE]\n\n');
+    res.end();
+    res.removeListener('close', onClose);
   }
 
   /**
@@ -501,8 +649,118 @@ export class HavenServer {
     }
   }
 
-  private formatChatPrompt(messages: any[], modelHint?: string): string {
-    const hint = (modelHint || this.modelService.getLoadedModel() || '').toLowerCase();
+  /**
+   * Run an OpenAI-style tool loop: instruct the model about available tools,
+   * execute any tool calls through ToolService, then ask for a final answer.
+   */
+  private async runToolLoop(
+    messages: any[],
+    model: string | undefined,
+    options: any,
+    requestedTools: any[],
+  ): Promise<{ text: string; usage: any; toolCalls: any[] }> {
+    const definitions = requestedTools.map((tool: any) => {
+      if (tool.function) {
+        return {
+          name: tool.function.name,
+          description: tool.function.description,
+          inputSchema: tool.function.parameters,
+        };
+      }
+      return tool;
+    }).filter((tool: any) => tool && typeof tool.name === 'string');
+
+    const available = this.toolService.getTools().filter((tool) =>
+      definitions.some((defined: any) => defined.name === tool.name));
+    if (available.length === 0) {
+      const result = await this.inferenceService.complete(
+        this.formatChatPrompt(messages, model), options,
+      );
+      return { text: result.text, usage: result.usage, toolCalls: [] };
+    }
+
+    const instructions = buildToolInstructions(available);
+    const working: any[] = messages.map((message) => ({ ...message }));
+    if (working[0]?.role === 'system') {
+      working[0].content = `${working[0].content}\n\n${instructions}`;
+    } else {
+      working.unshift({ role: 'system', content: instructions });
+    }
+
+    const allCalls: any[] = [];
+
+    for (let round = 0; round < 3; round++) {
+      const prompt = this.formatChatPrompt(working, model, requestedTools);
+      const result = await this.inferenceService.complete(prompt, options);
+      const calls = parseToolCalls(result.text, available.map((tool) => tool.name));
+
+      if (calls.length === 0) {
+        return { text: result.text, usage: result.usage, toolCalls: allCalls };
+      }
+
+      const results: any[] = [];
+      for (const call of calls) {
+        try {
+          const toolResult = await this.toolService.callTool(call.name, call.arguments);
+          results.push({ ...call, result: toolResult });
+          allCalls.push({
+            id: call.id,
+            type: 'function',
+            function: { name: call.name, arguments: JSON.stringify(call.arguments) },
+          });
+        } catch (error: any) {
+          results.push({ ...call, error: error.message });
+          allCalls.push({
+            id: call.id,
+            type: 'function',
+            function: { name: call.name, arguments: JSON.stringify(call.arguments) },
+            error: error.message,
+          });
+        }
+      }
+
+      working.push({ role: 'assistant', content: result.text });
+      for (const item of results) {
+        working.push({
+          role: 'tool',
+          name: item.name,
+          content: JSON.stringify(item.error ? { error: item.error } : item.result),
+        });
+      }
+    }
+
+    const final = await this.inferenceService.complete(
+      this.formatChatPrompt(working, model, requestedTools), options,
+    );
+    return { text: final.text, usage: final.usage, toolCalls: allCalls };
+  }
+
+  private formatChatPrompt(messages: any[], modelHint?: string, tools?: unknown[]): string {
+    const modelPath = this.modelService.getLoadedModel();
+    const metadata = modelPath
+      ? this.modelService.getModelMetadataSync(modelPath)
+      : this.modelService.getLoadedModelMetadata();
+
+    // Prefer the chat template embedded in the model's GGUF metadata. It is
+    // authoritative for special tokens and role formatting.
+    if (metadata?.chatTemplate) {
+      try {
+        return renderChatTemplate(metadata.chatTemplate, {
+          messages: messages.map((m: any) => ({
+            role: m.role,
+            content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
+          })),
+          bosToken: metadata.bosToken,
+          eosToken: metadata.eosToken,
+          addGenerationPrompt: true,
+          tools,
+        });
+      } catch (error: any) {
+        console.warn(`[Chat] Template failed (${error.message}); using heuristic format`);
+      }
+    }
+
+    const hint = (modelHint || modelPath || '').toLowerCase();
 
     // Llama 3 / 3.1
     if (hint.includes('llama-3') || hint.includes('llama3')) {
@@ -836,6 +1094,9 @@ export class HavenServer {
   }
 
   public async start(): Promise<void> {
+    // Connect MCP servers before accepting requests so the tool list is ready.
+    await this.toolService.refreshTools();
+
     this.httpServer = createServer(this.app);
     this.wss = new WebSocketServer({ server: this.httpServer, path: '/ws' });
 
