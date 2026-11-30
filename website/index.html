@@ -4,17 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Haven LLM Studio — Local LLM inference infrastructure</title>
-  <meta name="description" content="Haven is local LLM inference infrastructure: an OpenAI-compatible API on a llama.cpp core, with a Node SDK, household VPAN, cluster routing and Android/Termux support. MIT licensed, v0.2.0.">
+  <meta name="description" content="Haven is local LLM inference infrastructure: an OpenAI-compatible API on a llama.cpp core, with a Node SDK, household VPAN, cluster routing and Android/Termux support. MIT licensed, v0.2.1.">
   <meta name="theme-color" content="#D9DEE5">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Haven LLM Studio">
   <meta property="og:title" content="Haven LLM Studio — Local LLM inference infrastructure">
-  <meta property="og:description" content="Haven is local LLM inference infrastructure: an OpenAI-compatible API on a llama.cpp core, with a Node SDK, household VPAN, cluster routing and Android/Termux support. MIT licensed, v0.2.0.">
+  <meta property="og:description" content="Haven is local LLM inference infrastructure: an OpenAI-compatible API on a llama.cpp core, with a Node SDK, household VPAN, cluster routing and Android/Termux support. MIT licensed, v0.2.1.">
   <meta property="og:url" content="https://haven-llm-studio.vercel.app/">
   <meta property="og:image" content="https://haven-llm-studio.vercel.app/logo.svg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Haven LLM Studio — Local LLM inference infrastructure">
-  <meta name="twitter:description" content="Haven is local LLM inference infrastructure: an OpenAI-compatible API on a llama.cpp core, with a Node SDK, household VPAN, cluster routing and Android/Termux support. MIT licensed, v0.2.0.">
+  <meta name="twitter:description" content="Haven is local LLM inference infrastructure: an OpenAI-compatible API on a llama.cpp core, with a Node SDK, household VPAN, cluster routing and Android/Termux support. MIT licensed, v0.2.1.">
   <meta name="twitter:image" content="https://haven-llm-studio.vercel.app/logo.svg">
   <link rel="canonical" href="https://haven-llm-studio.vercel.app/">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -470,7 +470,7 @@ tbody tr:last-child td { border-bottom: 0; }
   <section class="hero wrap">
     <div class="hero-grid">
       <div>
-        <span class="eyebrow"><span class="dot"></span> v0.2.0 · Open source · MIT licensed</span>
+        <span class="eyebrow"><span class="dot"></span> v0.2.1 · Open source · MIT licensed</span>
         <h1>Local LLM infrastructure,<br><span class="soft">not another chat app.</span></h1>
         <p class="lede">Haven gives your machines an OpenAI-compatible inference API — backed by llama.cpp — and gives your household, your phone and your code a way to use it. 100% local, no telemetry.</p>
         <div class="btn-row" style="margin-top:28px">
@@ -508,7 +508,7 @@ tbody tr:last-child td { border-bottom: 0; }
       <div class="fact"><b>OpenAI-compatible</b><span>API and streaming</span></div>
       <div class="fact"><b>100% local</b><span>No telemetry or cloud</span></div>
       <div class="fact"><b>llama.cpp core</b><span>Upstream, wrapped in C++</span></div>
-      <div class="fact"><b>MIT licensed</b><span>v0.2.0 · build from source</span></div>
+      <div class="fact"><b>MIT licensed</b><span>v0.2.1 · build from source</span></div>
     </div>
   </div>
 
@@ -655,7 +655,7 @@ for await (const token of haven.stream(&#x27;Write a haiku&#x27;)) {
 }</code></pre>
       </div>
     </div>
-    <p class="code-caption">The SDK is included in the repository at <code class="mono">packages/sdk</code> (v0.2.0). Build the native core first; see the <a href="/sdk.html">SDK reference</a> for details.</p>
+    <p class="code-caption">The SDK is included in the repository at <code class="mono">packages/sdk</code> (v0.2.1). Build the native core first; see the <a href="/sdk.html">SDK reference</a> for details.</p>
   </section>
 
   <section class="section-sm wrap">
@@ -672,7 +672,7 @@ for await (const token of haven.stream(&#x27;Write a haiku&#x27;)) {
           <li>You want an OpenAI-shaped API for your own scripts and tools.</li>
           <li>You want to share one machine at home with per-user keys, a queue and limits.</li>
           <li>You build on Linux/KDE or Android via Termux and want real integration.</li>
-          <li>You are comfortable building a v0.2.0 project from source.</li>
+          <li>You are comfortable building a v0.2.1 project from source.</li>
         </ul>
       </div>
       <div class="card fit-card no">
@@ -728,9 +728,9 @@ for await (const token of haven.stream(&#x27;Write a haiku&#x27;)) {
           <summary>Is it private and offline?</summary>
           <div class="answer">The API binds to <code>127.0.0.1</code> by default, there is no telemetry or analytics, and inference never leaves your machine. The optional HuggingFace downloader only fetches model files; cluster traffic stays on the network you configure.</div>
         </details>
-        <details class="faq" data-cat="general" data-text="how mature is the project? this is &lt;strong&gt;v0.2.0&lt;/strong&gt; — early-stage software. you build it from source; there are no signed installers yet, and no enterprise support promises. please treat it as a promising local infrastructure project, not a finished appliance.">
+        <details class="faq" data-cat="general" data-text="how mature is the project? this is &lt;strong&gt;v0.2.1&lt;/strong&gt; — early-stage software. you build it from source; there are no signed installers yet, and no enterprise support promises. please treat it as a promising local infrastructure project, not a finished appliance.">
           <summary>How mature is the project?</summary>
-          <div class="answer">This is <strong>v0.2.0</strong> — early-stage software. You build it from source; there are no signed installers yet, and no enterprise support promises. Please treat it as a promising local infrastructure project, not a finished appliance.</div>
+          <div class="answer">This is <strong>v0.2.1</strong> — early-stage software. You build it from source; there are no signed installers yet, and no enterprise support promises. Please treat it as a promising local infrastructure project, not a finished appliance.</div>
         </details>
         <details class="faq" data-cat="installation" data-text="what do i need to build it? node.js 20+, cmake 3.20+, git and a c++ compiler (gcc 11+, clang 14+ or msvc 2019+). clone the repo, initialize the llama.cpp submodule, run &lt;code&gt;./build.sh --avx2&lt;/code&gt; (or the gpu flag for your hardware), then &lt;code&gt;npm run server&lt;/code&gt;. see the &lt;a href=&quot;/install.html&quot;&gt;install guide&lt;/a&gt;.">
           <summary>What do I need to build it?</summary>
@@ -772,9 +772,9 @@ for await (const token of haven.stream(&#x27;Write a haiku&#x27;)) {
           <summary>Can I run models on a phone?</summary>
           <div class="answer">Yes. The React Native app runs sub-1B GGUF models offline on Android with a foreground service, wake lock, thermal monitoring and battery-optimization guidance. It can also connect to a remote Haven server for bigger models.</div>
         </details>
-        <details class="faq" data-cat="sdk" data-text="how do i embed inference in my own code? the typescript sdk lives in &lt;code&gt;packages/sdk&lt;/code&gt; in the repository (v0.2.0). it calls the native layer in-process, so there is no http hop. see the &lt;a href=&quot;/sdk.html&quot;&gt;sdk reference&lt;/a&gt; for the api and examples.">
+        <details class="faq" data-cat="sdk" data-text="how do i embed inference in my own code? the typescript sdk lives in &lt;code&gt;packages/sdk&lt;/code&gt; in the repository (v0.2.1). it calls the native layer in-process, so there is no http hop. see the &lt;a href=&quot;/sdk.html&quot;&gt;sdk reference&lt;/a&gt; for the api and examples.">
           <summary>How do I embed inference in my own code?</summary>
-          <div class="answer">The TypeScript SDK lives in <code>packages/sdk</code> in the repository (v0.2.0). It calls the native layer in-process, so there is no HTTP hop. See the <a href="/sdk.html">SDK reference</a> for the API and examples.</div>
+          <div class="answer">The TypeScript SDK lives in <code>packages/sdk</code> in the repository (v0.2.1). It calls the native layer in-process, so there is no HTTP hop. See the <a href="/sdk.html">SDK reference</a> for the API and examples.</div>
         </details>
     </div>
     <div class="faq-count" id="faqCount" aria-live="polite">Showing 15 of 15 questions</div>
@@ -783,7 +783,7 @@ for await (const token of haven.stream(&#x27;Write a haiku&#x27;)) {
   <section class="cta-band">
     <div class="wrap">
       <h2>Bring inference home.</h2>
-      <p>Build it from source, load a GGUF model, and point your tools at localhost. MIT licensed, and honest about being v0.2.0.</p>
+      <p>Build it from source, load a GGUF model, and point your tools at localhost. MIT licensed, and honest about being v0.2.1.</p>
       <div class="btn-row center">
         <a class="btn btn-primary btn-lg" href="/install.html">Get Started</a>
         <a class="btn btn-ghost btn-lg" href="/docs.html">Read the Docs</a>
@@ -828,7 +828,7 @@ for await (const token of haven.stream(&#x27;Write a haiku&#x27;)) {
         </div>
       </div>
       <div class="footer-bottom">
-        <span>© 2026 Haven LLM Studio · MIT licensed · v0.2.0</span>
+        <span>© 2026 Haven LLM Studio · MIT licensed · v0.2.1</span>
         <span>No cloud, no telemetry. Built by <a href="https://github.com/Architect-Brad" target="_blank" rel="noopener">Architect-Brad</a>.</span>
       </div>
     </div>

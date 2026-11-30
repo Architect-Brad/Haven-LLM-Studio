@@ -110,7 +110,7 @@ bool ModelManager::downloadFromHuggingFace(
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, progressCallback);
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &ctx);
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "haven-llm-studio/0.2.0");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "haven-llm-studio/0.2.1");
     curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 0L);  // No overall timeout for large models
 

@@ -56,7 +56,7 @@ describe('Haven LLM Studio E2E', () => {
     const { status, body } = await fetchJson('/api/info');
     expect(status).toBe(200);
     expect(body.name).toBe('Haven LLM Studio');
-    expect(body.version).toBe('0.2.0');
+    expect(body.version).toBe('0.2.1');
     expect(typeof body.native).toBe('boolean');
     expect(typeof body.modelLoaded).toBe('boolean');
   });

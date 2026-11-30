@@ -5,6 +5,14 @@ All notable changes to Haven LLM Studio will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-11-30
+
+### Fixed
+- **CI is green again.** `npm ci` no longer crashes on `app-builder-bin`'s prerelease metadata (pinned to stable `4.2.0`).
+- Native core now compiles against a pinned llama.cpp revision (`918fe468…`) instead of floating `master`; the N-API addon links against the fetched headers and shared libraries.
+- Smoke test runs via `bash smoke-test.sh` on runners where the executable bit is lost.
+- GitHub Pages deploy workflow disabled; Vercel is the canonical landing-page deployment.
+
 ## [Unreleased]
 
 ### Added

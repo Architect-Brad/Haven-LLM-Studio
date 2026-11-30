@@ -4,17 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Documentation — Haven LLM Studio</title>
-  <meta name="description" content="Docs for Haven v0.2.0: build from source, OpenAI-compatible HTTP API, GGUF model management, tool calling and MCP, cluster routing, VPAN, KDE, Termux and the Node SDK.">
+  <meta name="description" content="Docs for Haven v0.2.1: build from source, OpenAI-compatible HTTP API, GGUF model management, tool calling and MCP, cluster routing, VPAN, KDE, Termux and the Node SDK.">
   <meta name="theme-color" content="#D9DEE5">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Haven LLM Studio">
   <meta property="og:title" content="Documentation — Haven LLM Studio">
-  <meta property="og:description" content="Docs for Haven v0.2.0: build from source, OpenAI-compatible HTTP API, GGUF model management, tool calling and MCP, cluster routing, VPAN, KDE, Termux and the Node SDK.">
+  <meta property="og:description" content="Docs for Haven v0.2.1: build from source, OpenAI-compatible HTTP API, GGUF model management, tool calling and MCP, cluster routing, VPAN, KDE, Termux and the Node SDK.">
   <meta property="og:url" content="https://haven-llm-studio.vercel.app/docs.html">
   <meta property="og:image" content="https://haven-llm-studio.vercel.app/logo.svg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Documentation — Haven LLM Studio">
-  <meta name="twitter:description" content="Docs for Haven v0.2.0: build from source, OpenAI-compatible HTTP API, GGUF model management, tool calling and MCP, cluster routing, VPAN, KDE, Termux and the Node SDK.">
+  <meta name="twitter:description" content="Docs for Haven v0.2.1: build from source, OpenAI-compatible HTTP API, GGUF model management, tool calling and MCP, cluster routing, VPAN, KDE, Termux and the Node SDK.">
   <meta name="twitter:image" content="https://haven-llm-studio.vercel.app/logo.svg">
   <link rel="canonical" href="https://haven-llm-studio.vercel.app/docs.html">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -469,7 +469,7 @@ tbody tr:last-child td { border-bottom: 0; }
   <main id="main">
   <section class="docs-hero">
     <div class="wrap">
-      <span class="eyebrow">Documentation · v0.2.0</span>
+      <span class="eyebrow">Documentation · v0.2.1</span>
       <h1 style="font-size:clamp(2rem,4vw,3rem);margin-top:14px">Documentation</h1>
       <p class="lede">Haven is a local inference server and toolkit — not a hosted service. This page covers what is actually in the repository today.</p>
       <div style="margin-top:18px" class="btn-row"><button class="btn btn-ghost btn-sm mobile-sidebar-btn" type="button" onclick="toggleSidebar()">☰ Sections</button><a class="btn btn-primary btn-sm" href="/install.html">Install from source</a></div>
@@ -503,7 +503,7 @@ tbody tr:last-child td { border-bottom: 0; }
         <h2>What Haven is</h2>
         <p>Haven LLM Studio is an open-source stack for running and serving large language models locally. The inference engine is <strong>upstream llama.cpp</strong>, wrapped in C++17 and exposed to Node.js through an N-API addon. On top of that sit an Express API server, an Electron/React desktop app, a React Native mobile app, a master/worker cluster, household VPAN controls and an embeddable TypeScript SDK.</p>
         <p>The server binds to <code>127.0.0.1</code> by default. There is no telemetry or cloud dependency; the only outbound request in normal use is an optional HuggingFace model download that you initiate.</p>
-        <div class="callout warn"><strong>Maturity</strong><p>Version 0.2.0. You build from source, there are no signed installers, and some platform integrations are still in development. Check the <a href="https://github.com/Architect-Brad/Haven-LLM-Studio/releases">releases page</a> before planning a deployment.</p></div>
+        <div class="callout warn"><strong>Maturity</strong><p>Version 0.2.1. You build from source, there are no signed installers, and some platform integrations are still in development. Check the <a href="https://github.com/Architect-Brad/Haven-LLM-Studio/releases">releases page</a> before planning a deployment.</p></div>
         <h3>Architecture at a glance</h3>
         <div class="table-wrap"><table><tbody>
           <tr><th>Clients</th><td>Desktop (Electron + React), mobile (React Native), Node SDK, HTTP clients, KDE tools</td></tr>
@@ -737,7 +737,7 @@ npm run server</code></pre>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>© 2026 Haven LLM Studio · MIT licensed · v0.2.0</span>
+        <span>© 2026 Haven LLM Studio · MIT licensed · v0.2.1</span>
         <span>No cloud, no telemetry. Built by <a href="https://github.com/Architect-Brad" target="_blank" rel="noopener">Architect-Brad</a>.</span>
       </div>
     </div>
