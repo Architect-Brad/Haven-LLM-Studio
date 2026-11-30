@@ -13,7 +13,10 @@
         "src",
         "<!@(node -p \"require('node-addon-api').include\")",
         "third_party/llama.cpp/include",
-        "third_party/llama.cpp/ggml/include"
+        "third_party/llama.cpp/ggml/include",
+        "build-cmake/_deps/llama-src/include",
+        "build-cmake/_deps/llama-src/src",
+        "build-cmake/_deps/llama-src/ggml/include"
       ],
       "dependencies": [
         "<!(node -p \"require('node-addon-api').gyp\")"
@@ -38,6 +41,7 @@
           },
           "link_settings": {
             "library_dirs": [
+              "<(module_root_dir)/build-cmake/bin",
               "<(module_root_dir)/build-cmake"
             ]
           }
@@ -70,6 +74,7 @@
               "-lggml"
             ],
             "library_dirs": [
+              "<(module_root_dir)/build-cmake/bin",
               "<(module_root_dir)/build-cmake"
             ]
           }
