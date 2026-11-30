@@ -70,8 +70,10 @@
           "cflags_cc": [ "-fexceptions" ],
           "link_settings": {
             "libraries": [
-              "-llama",
-              "-lggml"
+              "<(module_root_dir)/build-cmake/bin/libllama.so",
+              "<(module_root_dir)/build-cmake/bin/libggml.so",
+              "<(module_root_dir)/build-cmake/bin/libggml-base.so",
+              "<(module_root_dir)/build-cmake/bin/libggml-cpu.so"
             ],
             "library_dirs": [
               "<(module_root_dir)/build-cmake/bin",
