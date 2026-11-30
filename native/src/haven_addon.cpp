@@ -327,7 +327,10 @@ Napi::Value HavenAddon::GetLastError(const Napi::CallbackInfo& info) {
 
 // Module initialization
 NAPI_MODULE_INIT() {
-    return HavenAddon::Init(env, exports);
+    // NAPI_MODULE_INIT passes a raw napi_value; wrap it before calling the
+    // typed Init() which expects a Napi::Object.
+    Napi::Object moduleExports = Napi::Object(env, exports);
+    return HavenAddon::Init(env, moduleExports);
 }
 
 } // namespace haven
