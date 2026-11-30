@@ -1,6 +1,8 @@
 #include "haven_core.h"
 #include "llama.h"
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
@@ -32,17 +34,20 @@ static llama_context_params buildContextParams(const InferenceConfig& config) {
         params.n_threads_batch = config.n_threads;
     }
 
-    // GPU layers
-    params.n_gpu_layers = config.n_gpu_layers;
+    // NOTE: n_gpu_layers moved to llama_model_params in llama.cpp 1.1.0 — see loadModel().
+
+    // Embeddings are only returned when explicitly requested on the context.
+    params.embeddings = true;
 
     return params;
 }
 
 // ── Helper: safe string conversion ─────────────────────────────
-static std::string safeTokenToString(llama_context* ctx, llama_token token) {
+// llama_token_to_piece() takes a llama_vocab* (not the model) since llama.cpp b4100.
+static std::string safeTokenToString(const llama_vocab* vocab, llama_token token) {
     char buf[256];
     int n_chars = llama_token_to_piece(
-        llama_get_model(ctx),
+        vocab,
         token,
         buf,
         sizeof(buf),
@@ -65,26 +70,41 @@ static void ensureBackendInit() {
     (void)initialized;
 }
 
+// ── Helpers: KV cache access ───────────────────────────────────
+// llama_kv_cache_clear() and llama_get_kv_cache_used_cells() were replaced by
+// the generic llama_memory_* API in llama.cpp 1.1.0.
+static void clearKvCache(llama_context* ctx) {
+    llama_memory_clear(llama_get_memory(ctx), true);
+}
+
+static int32_t kvCacheUsedCells(llama_context* ctx) {
+    // All tokens are added to sequence 0 at consecutive positions starting at 0,
+    // so the highest cached position + 1 is the number of occupied cells.
+    const llama_pos pos_max = llama_memory_seq_pos_max(llama_get_memory(ctx), 0);
+    return pos_max < 0 ? 0 : static_cast<int32_t>(pos_max) + 1;
+}
+
 // ── Helper: build the sampler chain from config ────────────────
 static llama_sampler* buildSampler(llama_model* model, const InferenceConfig& config) {
     llama_sampler* smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
 
     const llama_vocab* vocab = llama_model_get_vocab(model);
     const int32_t n_vocab = llama_vocab_n_tokens(vocab);
-    const llama_token eos = llama_vocab_eos(vocab);
 
     if (config.repeat_penalty > 0.0f && config.repeat_penalty != 1.0f) {
+        // New signature: (n_vocab, penalty_last_n, repeat, freq, present).
+        // The old special-EOS argument was removed in llama.cpp 1.1.0.
         llama_sampler_chain_add(smpl, llama_sampler_init_penalties(
-            n_vocab, eos, 64,
+            n_vocab,
+            64,                // penalty_last_n
             config.repeat_penalty,
-            0.0f,  // presence_penalty
-            0.0f,  // frequency_penalty
-            64     // penalty_last_n
+            0.0f,              // frequency_penalty
+            0.0f               // presence_penalty
         ));
     }
 
     // Add samplers in order: top_k → top_p → temperature → distribution
-    llama_sampler_chain_add(smpl, llama_sampler_init_top_k(config.top_k, 1));
+    llama_sampler_chain_add(smpl, llama_sampler_init_top_k(config.top_k));
     llama_sampler_chain_add(smpl, llama_sampler_init_top_p(config.top_p, 1));
     llama_sampler_chain_add(smpl, llama_sampler_init_temp(config.temperature));
     llama_sampler_chain_add(smpl, llama_sampler_init_dist(config.seed));
@@ -122,7 +142,7 @@ public:
             model_params.main_gpu = config.main_gpu;
         }
 
-        impl_->model = llama_load_model_from_file(model_path.c_str(), model_params);
+        impl_->model = llama_model_load_from_file(model_path.c_str(), model_params);
         if (!impl_->model) {
             impl_->last_error = "Failed to load model: " + model_path;
             std::cerr << "[Haven] " << impl_->last_error << std::endl;
@@ -135,7 +155,7 @@ public:
         if (!impl_->ctx) {
             impl_->last_error = "Failed to create context";
             std::cerr << "[Haven] " << impl_->last_error << std::endl;
-            llama_free_model(impl_->model);
+            llama_model_free(impl_->model);
             impl_->model = nullptr;
             return false;
         }
@@ -176,7 +196,7 @@ public:
             impl_->ctx = nullptr;
         }
         if (impl_->model) {
-            llama_free_model(impl_->model);
+            llama_model_free(impl_->model);
             impl_->model = nullptr;
         }
         impl_->loaded = false;
@@ -200,13 +220,13 @@ public:
         auto start = std::chrono::high_resolution_clock::now();
 
         // Clear KV cache from any previous run
-        llama_kv_cache_clear(impl_->ctx);
+        clearKvCache(impl_->ctx);
 
         // Tokenize prompt
         std::vector<llama_token> tokens;
         tokens.resize(prompt.size() + 256); // Over-allocate
         int32_t n_tokens = llama_tokenize(
-            llama_get_model(impl_->ctx),
+            llama_model_get_vocab(llama_get_model(impl_->ctx)),
             prompt.c_str(),
             static_cast<int32_t>(prompt.size()),
             tokens.data(),
@@ -249,7 +269,8 @@ public:
             }
 
             // Convert token to string
-            std::string piece = safeTokenToString(impl_->ctx, new_token);
+            std::string piece = safeTokenToString(
+                llama_model_get_vocab(llama_get_model(impl_->ctx)), new_token);
             result += piece;
 
             // Decode generated token
@@ -261,7 +282,7 @@ public:
             n_generated++;
 
             // Check context limit
-            if (llama_get_kv_cache_used_cells(impl_->ctx) >= n_ctx) {
+            if (kvCacheUsedCells(impl_->ctx) >= n_ctx) {
                 break;
             }
         }
@@ -292,13 +313,13 @@ public:
         auto start = std::chrono::high_resolution_clock::now();
 
         // Clear KV cache from any previous run
-        llama_kv_cache_clear(impl_->ctx);
+        clearKvCache(impl_->ctx);
 
         // Tokenize prompt
         std::vector<llama_token> tokens;
         tokens.resize(prompt.size() + 256);
         int32_t n_tokens = llama_tokenize(
-            llama_get_model(impl_->ctx),
+            llama_model_get_vocab(llama_get_model(impl_->ctx)),
             prompt.c_str(),
             static_cast<int32_t>(prompt.size()),
             tokens.data(),
@@ -335,7 +356,8 @@ public:
                 break;
             }
 
-            std::string piece = safeTokenToString(impl_->ctx, new_token);
+            std::string piece = safeTokenToString(
+                llama_model_get_vocab(llama_get_model(impl_->ctx)), new_token);
             if (!piece.empty()) {
                 callback(piece, false);
             }
@@ -347,7 +369,7 @@ public:
 
             n_generated++;
 
-            if (llama_get_kv_cache_used_cells(impl_->ctx) >= n_ctx) {
+            if (kvCacheUsedCells(impl_->ctx) >= n_ctx) {
                 break;
             }
         }
@@ -374,13 +396,13 @@ public:
         auto start = std::chrono::high_resolution_clock::now();
 
         // Clear KV cache from any previous run
-        llama_kv_cache_clear(impl_->ctx);
+        clearKvCache(impl_->ctx);
 
         // Tokenize input
         std::vector<llama_token> tokens;
         tokens.resize(text.size() + 256);
         int32_t n_tokens = llama_tokenize(
-            llama_get_model(impl_->ctx),
+            llama_model_get_vocab(llama_get_model(impl_->ctx)),
             text.c_str(),
             static_cast<int32_t>(text.size()),
             tokens.data(),
@@ -405,7 +427,7 @@ public:
         std::vector<float> embedding(static_cast<size_t>(n_embd), 0.0f);
 
         // Get embeddings from the sequence
-        const float* embd = llama_get_embeddings_seq(impl_->ctx);
+        const float* embd = llama_get_embeddings_seq(impl_->ctx, 0 /* seq_id */);
         if (embd) {
             std::copy(embd, embd + n_embd, embedding.begin());
         }

@@ -97,5 +97,8 @@
     "linux": {
       "target": "AppImage"
     }
+  },
+  "overrides": {
+    "app-builder-bin": "4.2.0"
   }
 }

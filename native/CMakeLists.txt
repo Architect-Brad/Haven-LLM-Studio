@@ -19,6 +19,13 @@ option(HAVEN_MULTI_GPU "Enable multi-GPU layer splitting" OFF)
 option(HAVEN_USE_LIBCURL "Enable HuggingFace downloads via libcurl" ON)
 
 # ── llama.cpp source ────────────────────────────────────────────
+# Pinned llama.cpp revision — the C++ core is written against this exact API
+# (llama.cpp 1.1.0-dev). Do not float on master: upstream renames C API symbols.
+# If a checked-out submodule at third_party/llama.cpp is used instead of
+# FetchContent, it must also be pinned to this same commit:
+#   918fe468dbaae80bcdaf975c1b368023f2578ead
+set(HAVEN_LLAMA_CPP_PIN "918fe468dbaae80bcdaf975c1b368023f2578ead")
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/llama.cpp/CMakeLists.txt")
     message(STATUS "llama.cpp: using submodule at third_party/llama.cpp")
     set(LLAMA_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/llama.cpp")
@@ -29,7 +36,7 @@ else()
     FetchContent_Declare(
         llama
         GIT_REPOSITORY https://github.com/ggml-org/llama.cpp.git
-        GIT_TAG master
+        GIT_TAG ${HAVEN_LLAMA_CPP_PIN}
         GIT_SHALLOW TRUE
     )
     set(FETCHCONTENT_QUIET OFF)

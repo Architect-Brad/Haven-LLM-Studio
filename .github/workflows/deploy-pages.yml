@@ -18,6 +18,9 @@ concurrency:
 
 jobs:
   deploy:
+    # Vercel is the canonical landing-page deployment; GitHub Pages is not
+    # enabled for this repository. Keep this workflow for reference only.
+    if: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -21,7 +21,7 @@ jobs:
           node-version: 22
           cache: npm
 
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx tsc --noEmit
       - run: npx eslint src/ tests/ benchmarks/
 
@@ -35,7 +35,7 @@ jobs:
           node-version: 22
           cache: npm
 
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx vitest run --reporter=verbose
       - run: npx vitest run --coverage || true
       - run: npx vitest run --reporter=verbose --config vitest.e2e.config.ts || echo 'E2E skipped (requires running server)'
@@ -62,7 +62,7 @@ jobs:
 
       - name: Build N-API addon
         run: |
-          npm ci --ignore-scripts
+          npm ci --ignore-scripts --no-audit --no-fund
           cd native && npx node-gyp rebuild
 
       - name: Upload native artifacts
@@ -98,7 +98,7 @@ jobs:
           node-version: 22
           cache: npm
 
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx tsc -p tsconfig.server.json
 
       - name: Start server & smoke test
