@@ -85,7 +85,7 @@ static int32_t kvCacheUsedCells(llama_context* ctx) {
 }
 
 // ── Helper: build the sampler chain from config ────────────────
-static llama_sampler* buildSampler(llama_model* model, const InferenceConfig& config) {
+static llama_sampler* buildSampler(const llama_model* model, const InferenceConfig& config) {
     llama_sampler* smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
 
     const llama_vocab* vocab = llama_model_get_vocab(model);

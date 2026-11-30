@@ -109,6 +109,6 @@ jobs:
             curl -sf http://127.0.0.1:1234/health && break
             sleep 1
           done
-          ./smoke-test.sh
+          bash smoke-test.sh
           npx vitest run --reporter=verbose --config vitest.e2e.config.ts
           kill $SERVER_PID 2>/dev/null || true
